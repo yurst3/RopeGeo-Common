@@ -1,4 +1,4 @@
-import type { TripReportMapBlock } from '../block/tripReportMapBlock';
+import type { TripReportMapBlock } from '../tripReportMapBlock';
 import type { MapBlockUndoChangeJson } from './mapBlockUndoChangeJson';
 
 export type { MapBlockUndoChangeJson };

@@ -1,9 +1,13 @@
+import type { TripReportMapBlockJson } from './map/tripReportMapBlock';
+import type { TripReportMediaBlockJson } from './media/tripReportMediaBlock';
+import type { TripReportTextBlockJson } from './text/tripReportTextBlock';
 import { TRIP_REPORT_BLOCK_TYPES, TripReportBlockType } from './tripReportBlockType';
-import type { TripReportMapBlockJson } from './tripReportMapBlock';
-import type { TripReportTextBlockJson } from './tripReportTextBlock';
 
 /** Serialized form of any {@link TripReportBlock}. */
-export type TripReportBlockJson = TripReportTextBlockJson | TripReportMapBlockJson;
+export type TripReportBlockJson =
+    | TripReportTextBlockJson
+    | TripReportMapBlockJson
+    | TripReportMediaBlockJson;
 
 const tripReportBlockParsers = new Map<TripReportBlockType, (result: unknown) => TripReportBlock>();
 
@@ -15,7 +19,7 @@ export function registerTripReportBlockParser(
 }
 
 /**
- * Base type for trip report content blocks (text, map; media will join). Use
+ * Base type for trip report content blocks (text, map, media). Use
  * {@link TripReportBlock.fromResult} to parse stored `blockType` payloads.
  */
 export abstract class TripReportBlock {

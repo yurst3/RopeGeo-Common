@@ -1,6 +1,6 @@
-import { createBlockId } from './createBlockId';
-import { registerTripReportBlockParser, TripReportBlock } from './tripReportBlock';
-import { TripReportBlockType } from './tripReportBlockType';
+import { createBlockId } from '../createBlockId';
+import { registerTripReportBlockParser, TripReportBlock } from '../tripReportBlock';
+import { TripReportBlockType } from '../tripReportBlockType';
 
 export type TripReportTextBlockJson = {
     blockType: TripReportBlockType.Text;

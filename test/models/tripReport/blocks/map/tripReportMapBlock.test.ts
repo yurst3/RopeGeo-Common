@@ -7,7 +7,7 @@ import {
     TripReportMapBlock,
     TripReportMarker,
     TripReportMarkerStyle,
-} from '../../../../src/models';
+} from '../../../../../src/models';
 
 const MAX_UNDO = 10;
 

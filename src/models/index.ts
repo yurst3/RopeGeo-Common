@@ -6,7 +6,7 @@ import './betaSections/registerBetaSectionParsers';
 import './previews/registerPreviewParsers';
 import './minimap/registerMiniMapParsers';
 import './pageViews/registerPageViewParsers';
-import './tripReport/block/registerTripReportBlockParsers';
+import './tripReport/blocks/registerTripReportBlockParsers';
 import './mapFile/registerMapFileParsers';
 
 export { PageDataSource } from './pageDataSource';
@@ -279,7 +279,9 @@ export { toKml } from './mapFile/util/export/toKml';
 export { xmlEscape } from './mapFile/util/export/xml';
 export {
     DEFAULT_TRIP_REPORT_TITLE,
+    DEFAULT_MAX_MEDIA_ITEMS_PER_BLOCK,
     MAX_TRIP_REPORT_MAP_BLOCKS,
+    MAX_TRIP_REPORT_MEDIA_BLOCKS,
     TRIP_REPORT_SCHEMA_VERSION,
     TripReport,
     type TripReportJson,
@@ -290,57 +292,67 @@ export {
     registerTripReportBlockParser,
     TripReportBlock,
     type TripReportBlockJson,
-} from './tripReport/block/tripReportBlock';
-export { TRIP_REPORT_BLOCK_TYPES, TripReportBlockType } from './tripReport/block/tripReportBlockType';
+} from './tripReport/blocks/tripReportBlock';
+export { TRIP_REPORT_BLOCK_TYPES, TripReportBlockType } from './tripReport/blocks/tripReportBlockType';
 export {
     TripReportMapBlock,
     type ImportMapFileOptions,
     type TripReportMapBlockJson,
-} from './tripReport/block/tripReportMapBlock';
-export { TripReportTextBlock, type TripReportTextBlockJson } from './tripReport/block/tripReportTextBlock';
+} from './tripReport/blocks/map/tripReportMapBlock';
+export {
+    TripReportMediaBlock,
+    type TripReportMediaBlockJson,
+} from './tripReport/blocks/media/tripReportMediaBlock';
+export {
+    TripReportMediaItem,
+    TripReportMediaKind,
+    TRIP_REPORT_MEDIA_KINDS,
+    type TripReportMediaItemJson,
+} from './tripReport/blocks/media/tripReportMediaItem';
+export { TripReportTextBlock, type TripReportTextBlockJson } from './tripReport/blocks/text/tripReportTextBlock';
 export {
     AddMarkerUndoChange,
     type AddMarkerUndoChangeJson,
-} from './tripReport/undo/addMarkerUndoChange';
+} from './tripReport/blocks/map/undo/addMarkerUndoChange';
 export {
     AddSegmentUndoChange,
     type AddSegmentUndoChangeJson,
-} from './tripReport/undo/addSegmentUndoChange';
+} from './tripReport/blocks/map/undo/addSegmentUndoChange';
 export {
     AddWaypointUndoChange,
     type AddWaypointUndoChangeJson,
-} from './tripReport/undo/addWaypointUndoChange';
+} from './tripReport/blocks/map/undo/addWaypointUndoChange';
 export {
     ImportMapFileUndoChange,
     type ImportMapFileUndoChangeJson,
-} from './tripReport/undo/importMapFileUndoChange';
-export { MapBlockUndoChange } from './tripReport/undo/mapBlockUndoChange';
-export type { MapBlockUndoChangeJson } from './tripReport/undo/mapBlockUndoChangeJson';
+} from './tripReport/blocks/map/undo/importMapFileUndoChange';
+export { MapBlockUndoChange } from './tripReport/blocks/map/undo/mapBlockUndoChange';
+export type { MapBlockUndoChangeJson } from './tripReport/blocks/map/undo/mapBlockUndoChangeJson';
 export {
     MoveMarkerUndoChange,
     type MoveMarkerUndoChangeJson,
-} from './tripReport/undo/moveMarkerUndoChange';
+} from './tripReport/blocks/map/undo/moveMarkerUndoChange';
 export {
     MoveWaypointUndoChange,
     type MoveWaypointUndoChangeJson,
-} from './tripReport/undo/moveWaypointUndoChange';
-export { parseMapBlockUndoChange } from './tripReport/undo/parseMapBlockUndoChange';
+} from './tripReport/blocks/map/undo/moveWaypointUndoChange';
+export { parseMapBlockUndoChange } from './tripReport/blocks/map/undo/parseMapBlockUndoChange';
 export {
     RemoveMarkerUndoChange,
     type RemoveMarkerUndoChangeJson,
-} from './tripReport/undo/removeMarkerUndoChange';
+} from './tripReport/blocks/map/undo/removeMarkerUndoChange';
 export {
     RemoveSegmentUndoChange,
     type RemoveSegmentUndoChangeJson,
-} from './tripReport/undo/removeSegmentUndoChange';
+} from './tripReport/blocks/map/undo/removeSegmentUndoChange';
 export {
     RemoveWaypointUndoChange,
     type RemoveWaypointUndoChangeJson,
-} from './tripReport/undo/removeWaypointUndoChange';
+} from './tripReport/blocks/map/undo/removeWaypointUndoChange';
 export {
     SplitSegmentUndoChange,
     type SplitSegmentUndoChangeJson,
-} from './tripReport/undo/splitSegmentUndoChange';
+} from './tripReport/blocks/map/undo/splitSegmentUndoChange';
 export { addDays, TripReportDates, type TripReportDatesJson } from './tripReport/tripReportDates';
 export { TripReportDraft, type TripReportDraftJson } from './tripReport/tripReportDraft';
 export {

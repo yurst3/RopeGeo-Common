@@ -1,8 +1,8 @@
-import type { TripReportMapBlock } from '../block/tripReportMapBlock';
+import type { TripReportMapBlock } from '../tripReportMapBlock';
 import {
     TripReportLineSegment,
     type TripReportLineSegmentJson,
-} from '../tripReportLineSegment';
+} from '../../../tripReportLineSegment';
 import { MapBlockUndoChange } from './mapBlockUndoChange';
 
 export type RemoveSegmentUndoChangeJson = {

@@ -1,4 +1,4 @@
-import { roundWaypoint, type TripReportWaypoint } from '../tripReportLineSegment';
+import { roundWaypoint, type TripReportWaypoint } from '../../../tripReportLineSegment';
 
 /** Validates a stored `[lng, lat]` and rounds it to waypoint precision. */
 export function parseUndoWaypoint(value: unknown, context: string): TripReportWaypoint {

@@ -3,9 +3,9 @@ import type { OnlinePagePreview } from '../previews/onlinePagePreview';
 import { PagePreview } from '../previews/pagePreview';
 import { createUuidV4 } from './createUuidV4';
 import { UserAvatar, type UserAvatarFields, type UserAvatarJson } from './userAvatar';
-import './block/registerTripReportBlockParsers';
-import { TripReportBlock, type TripReportBlockJson } from './block/tripReportBlock';
-import { TripReportBlockType } from './block/tripReportBlockType';
+import './blocks/registerTripReportBlockParsers';
+import { TripReportBlock, type TripReportBlockJson } from './blocks/tripReportBlock';
+import { TripReportBlockType } from './blocks/tripReportBlockType';
 import { TripReportDates, type TripReportDatesJson } from './tripReportDates';
 
 /** Saved pages may be offline previews, so a linked page can be either kind. */
@@ -13,6 +13,9 @@ export type TripReportPage = OnlinePagePreview | OfflinePagePreview;
 
 export const DEFAULT_TRIP_REPORT_TITLE = 'My Trip Report';
 export const MAX_TRIP_REPORT_MAP_BLOCKS = 3;
+export const MAX_TRIP_REPORT_MEDIA_BLOCKS = 5;
+/** Default max media items per media block when the app creates an empty one. */
+export const DEFAULT_MAX_MEDIA_ITEMS_PER_BLOCK = 10;
 
 /** Bump when the stored JSON shape changes in a way {@link TripReport.fromJSON} must handle. */
 export const TRIP_REPORT_SCHEMA_VERSION = 1;
@@ -170,9 +173,20 @@ export class TripReport {
         return this.mapBlockCount < MAX_TRIP_REPORT_MAP_BLOCKS;
     }
 
-    /** Map blocks past {@link MAX_TRIP_REPORT_MAP_BLOCKS} are ignored. */
+    get mediaBlockCount(): number {
+        return this.blocks.filter((block) => block.blockType === TripReportBlockType.Media).length;
+    }
+
+    get canAddMediaBlock(): boolean {
+        return this.mediaBlockCount < MAX_TRIP_REPORT_MEDIA_BLOCKS;
+    }
+
+    /** Map / media blocks past their report caps are ignored. */
     withBlockAdded(block: TripReportBlock): TripReport {
         if (block.blockType === TripReportBlockType.Map && !this.canAddMapBlock) {
+            return this;
+        }
+        if (block.blockType === TripReportBlockType.Media && !this.canAddMediaBlock) {
             return this;
         }
         return this.copy({ blocks: [...this.blocks, block] });

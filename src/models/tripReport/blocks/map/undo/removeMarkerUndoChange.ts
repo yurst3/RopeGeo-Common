@@ -1,5 +1,5 @@
-import type { TripReportMapBlock } from '../block/tripReportMapBlock';
-import { TripReportMarker, type TripReportMarkerJson } from '../tripReportMarker';
+import type { TripReportMapBlock } from '../tripReportMapBlock';
+import { TripReportMarker, type TripReportMarkerJson } from '../../../tripReportMarker';
 import { MapBlockUndoChange } from './mapBlockUndoChange';
 
 export type RemoveMarkerUndoChangeJson = {

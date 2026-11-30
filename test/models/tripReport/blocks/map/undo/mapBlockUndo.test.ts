@@ -5,7 +5,7 @@ import {
     MapFile,
     TripReportMapBlock,
     TripReportMarkerStyle,
-} from '../../../../src/models';
+} from '../../../../../../src/models';
 
 /** Stand-in for the stack size Mobile will pass into {@link TripReportMapBlock.createEmpty}. */
 const MAX_UNDO = 10;

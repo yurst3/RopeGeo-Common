@@ -6,13 +6,13 @@ import {
     LEGEND_ID_PROPERTY,
     MapFile,
     type MapFileExportFormat,
-} from '../../../../src/models';
+} from '../../../../../src/models';
 import {
     PointLegendItem,
     TripReportMapBlock,
     TripReportMarker,
     TripReportMarkerStyle,
-} from '../../../../src/models';
+} from '../../../../../src/models';
 
 const KML = `<?xml version="1.0" encoding="UTF-8"?>
 <kml xmlns="http://www.opengis.net/kml/2.2">

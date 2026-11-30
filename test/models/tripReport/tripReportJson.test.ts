@@ -1,9 +1,11 @@
 import { describe, it, expect, jest } from '@jest/globals';
 import {
+    MAX_TRIP_REPORT_MEDIA_BLOCKS,
     TripReport,
     TripReportDates,
     TripReportDraft,
     TripReportMapBlock,
+    TripReportMediaBlock,
     TripReportTextBlock,
 } from '../../../src/models';
 
@@ -16,7 +18,8 @@ function sampleReport(): TripReport {
         .withBlockAdded(TripReportTextBlock.createEmpty().withHeader('Approach').withBody('Hot.'))
         .withBlockAdded(
             TripReportMapBlock.createEmpty(10).withWaypointAppendedToActive([-109.5, 38.5], 'white'),
-        );
+        )
+        .withBlockAdded(TripReportMediaBlock.createEmpty(10));
 }
 
 describe('TripReport JSON', () => {
@@ -27,6 +30,7 @@ describe('TripReport JSON', () => {
         expect(restored.toJSON()).toEqual(report.toJSON());
         expect(restored.blocks[0]).toBeInstanceOf(TripReportTextBlock);
         expect(restored.blocks[1]).toBeInstanceOf(TripReportMapBlock);
+        expect(restored.blocks[2]).toBeInstanceOf(TripReportMediaBlock);
         expect(restored.userAvatar[0].badgeRank).toBe('gold');
     });
 
@@ -44,7 +48,21 @@ describe('TripReport JSON', () => {
         const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
         const restored = TripReport.fromJSON(broken as typeof json);
         warn.mockRestore();
-        expect(restored.blocks).toHaveLength(2);
+        expect(restored.blocks).toHaveLength(3);
+    });
+});
+
+describe('TripReport media block caps', () => {
+    it(`allows at most ${MAX_TRIP_REPORT_MEDIA_BLOCKS} media blocks`, () => {
+        let report = TripReport.createDraft(AUTHOR);
+        for (let i = 0; i < MAX_TRIP_REPORT_MEDIA_BLOCKS; i++) {
+            report = report.withBlockAdded(TripReportMediaBlock.createEmpty(10));
+        }
+        expect(report.mediaBlockCount).toBe(MAX_TRIP_REPORT_MEDIA_BLOCKS);
+        expect(report.canAddMediaBlock).toBe(false);
+        expect(report.withBlockAdded(TripReportMediaBlock.createEmpty(10)).mediaBlockCount).toBe(
+            MAX_TRIP_REPORT_MEDIA_BLOCKS,
+        );
     });
 });
 

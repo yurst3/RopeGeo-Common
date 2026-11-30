@@ -1,5 +1,5 @@
 import { describe, it, expect } from '@jest/globals';
-import { TripReportBlock, TripReportBlockType, TripReportTextBlock } from '../../../../src/models';
+import { TripReportBlock, TripReportBlockType, TripReportTextBlock } from '../../../../../src/models';
 
 describe('TripReportTextBlock', () => {
     it('is a TripReportBlock with the text block type', () => {

@@ -1,33 +1,33 @@
 import type { Feature, GeoJsonProperties, Point } from 'geojson';
-import { EnrichedGeoJsonMapFile } from '../../mapFile/enrichedGeoJsonMapFile';
-import { LEGEND_ID_PROPERTY, ROPEGEO_PROPERTY, STYLE_PROPERTY } from '../../mapFile/util/properties';
-import { LegendItem } from '../../minimap/legend/abstract/legendItem';
+import { EnrichedGeoJsonMapFile } from '../../../mapFile/enrichedGeoJsonMapFile';
+import { LEGEND_ID_PROPERTY, ROPEGEO_PROPERTY, STYLE_PROPERTY } from '../../../mapFile/util/properties';
+import { LegendItem } from '../../../minimap/legend/abstract/legendItem';
 import {
     TripReportLineSegment,
     waypointOffsetToward,
     type TripReportLineColor,
     type TripReportLineSegmentJson,
     type TripReportWaypoint,
-} from '../tripReportLineSegment';
+} from '../../tripReportLineSegment';
 import {
     TripReportMarker,
     type TripReportMarkerJson,
     type TripReportMarkerStyle,
-} from '../tripReportMarker';
-import { AddMarkerUndoChange } from '../undo/addMarkerUndoChange';
-import { AddSegmentUndoChange } from '../undo/addSegmentUndoChange';
-import { AddWaypointUndoChange } from '../undo/addWaypointUndoChange';
-import { ImportMapFileUndoChange } from '../undo/importMapFileUndoChange';
-import { MapBlockUndoChange, type MapBlockUndoChangeJson } from '../undo/mapBlockUndoChange';
-import { MoveMarkerUndoChange } from '../undo/moveMarkerUndoChange';
-import { MoveWaypointUndoChange } from '../undo/moveWaypointUndoChange';
-import { RemoveMarkerUndoChange } from '../undo/removeMarkerUndoChange';
-import { RemoveSegmentUndoChange } from '../undo/removeSegmentUndoChange';
-import { RemoveWaypointUndoChange } from '../undo/removeWaypointUndoChange';
-import { SplitSegmentUndoChange } from '../undo/splitSegmentUndoChange';
-import { createBlockId } from './createBlockId';
-import { registerTripReportBlockParser, TripReportBlock } from './tripReportBlock';
-import { TripReportBlockType } from './tripReportBlockType';
+} from '../../tripReportMarker';
+import { AddMarkerUndoChange } from './undo/addMarkerUndoChange';
+import { AddSegmentUndoChange } from './undo/addSegmentUndoChange';
+import { AddWaypointUndoChange } from './undo/addWaypointUndoChange';
+import { ImportMapFileUndoChange } from './undo/importMapFileUndoChange';
+import { MapBlockUndoChange, type MapBlockUndoChangeJson } from './undo/mapBlockUndoChange';
+import { MoveMarkerUndoChange } from './undo/moveMarkerUndoChange';
+import { MoveWaypointUndoChange } from './undo/moveWaypointUndoChange';
+import { RemoveMarkerUndoChange } from './undo/removeMarkerUndoChange';
+import { RemoveSegmentUndoChange } from './undo/removeSegmentUndoChange';
+import { RemoveWaypointUndoChange } from './undo/removeWaypointUndoChange';
+import { SplitSegmentUndoChange } from './undo/splitSegmentUndoChange';
+import { createBlockId } from '../createBlockId';
+import { registerTripReportBlockParser, TripReportBlock } from '../tripReportBlock';
+import { TripReportBlockType } from '../tripReportBlockType';
 
 export type TripReportMapBlockJson = {
     blockType: TripReportBlockType.Map;

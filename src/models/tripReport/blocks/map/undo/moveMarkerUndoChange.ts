@@ -1,5 +1,5 @@
-import type { TripReportMapBlock } from '../block/tripReportMapBlock';
-import type { TripReportWaypoint } from '../tripReportLineSegment';
+import type { TripReportMapBlock } from '../tripReportMapBlock';
+import type { TripReportWaypoint } from '../../../tripReportLineSegment';
 import { MapBlockUndoChange } from './mapBlockUndoChange';
 import { parseUndoWaypoint } from './parseUndoWaypoint';
 
