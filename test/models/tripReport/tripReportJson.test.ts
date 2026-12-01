@@ -75,6 +75,28 @@ describe('TripReport validation', () => {
     });
 });
 
+describe('TripReport banner asset', () => {
+    it('stores a library asset id and clears with undefined or blank', () => {
+        const report = sampleReport().withBannerAssetId('photos-asset-1');
+        expect(report.bannerAssetId).toBe('photos-asset-1');
+        expect(report.toJSON().bannerAssetId).toBe('photos-asset-1');
+        expect(report.withBannerAssetId(undefined).bannerAssetId).toBeUndefined();
+        expect(report.withBannerAssetId('   ').bannerAssetId).toBeUndefined();
+    });
+
+    it('reads legacy bannerImage JSON as bannerAssetId', () => {
+        const json = {
+            ...sampleReport().toJSON(),
+            bannerImage: 'legacy-asset-id',
+        };
+        delete (json as { bannerAssetId?: string }).bannerAssetId;
+        const restored = TripReport.fromJSON(json as ReturnType<TripReport['toJSON']>);
+        expect(restored.bannerAssetId).toBe('legacy-asset-id');
+        expect(restored.toJSON().bannerAssetId).toBe('legacy-asset-id');
+        expect((restored.toJSON() as { bannerImage?: string }).bannerImage).toBeUndefined();
+    });
+});
+
 describe('TripReportDraft', () => {
     it('summarizes a report and round-trips', () => {
         const report = sampleReport();

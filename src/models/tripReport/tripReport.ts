@@ -18,7 +18,7 @@ export const MAX_TRIP_REPORT_MEDIA_BLOCKS = 5;
 export const DEFAULT_MAX_MEDIA_ITEMS_PER_BLOCK = 10;
 
 /** Bump when the stored JSON shape changes in a way {@link TripReport.fromJSON} must handle. */
-export const TRIP_REPORT_SCHEMA_VERSION = 1;
+export const TRIP_REPORT_SCHEMA_VERSION = 2;
 
 /** Problems that keep a report from being saved until they're fixed. */
 export type TripReportValidationError = 'emptyTitle';
@@ -34,7 +34,11 @@ export type TripReportJson = {
     relevantPages: unknown[];
     blocks: TripReportBlockJson[];
     userAvatar: UserAvatarJson[];
-    bannerImage?: string;
+    /**
+     * Durable Photos / MediaStore asset id for the banner image (image only — no video).
+     * Absent when no banner has been chosen.
+     */
+    bannerAssetId?: string;
 };
 
 type TripReportFields = {
@@ -43,7 +47,7 @@ type TripReportFields = {
     relevantPages: TripReportPage[];
     blocks: TripReportBlock[];
     userAvatar: UserAvatar[];
-    bannerImage?: string;
+    bannerAssetId?: string;
 };
 
 /** Parses each entry, dropping any that are malformed instead of failing the whole report. */
@@ -58,6 +62,12 @@ function parseEach<T>(values: unknown, parse: (value: never) => T): T[] {
         }
     }
     return out;
+}
+
+function parseOptionalBannerAssetId(value: unknown): string | undefined {
+    if (typeof value !== 'string') return undefined;
+    const trimmed = value.trim();
+    return trimmed.length > 0 ? trimmed : undefined;
 }
 
 /**
@@ -75,8 +85,11 @@ export class TripReport {
     readonly blocks: TripReportBlock[];
     /** Users on the trip. The first is the report's author. */
     readonly userAvatar: UserAvatar[];
-    /** URL or local file path of the banner image; undefined when none has been chosen. */
-    readonly bannerImage?: string;
+    /**
+     * Durable library asset id for the banner image (not a picker cache URI).
+     * Undefined when none has been chosen. Always an image — videos are not allowed.
+     */
+    readonly bannerAssetId?: string;
 
     constructor(
         id: string,
@@ -86,7 +99,7 @@ export class TripReport {
         relevantPages: TripReportPage[],
         blocks: TripReportBlock[],
         userAvatar: UserAvatar[],
-        bannerImage?: string,
+        bannerAssetId?: string,
     ) {
         this.id = id;
         this.createdAt = createdAt;
@@ -95,7 +108,7 @@ export class TripReport {
         this.relevantPages = relevantPages;
         this.blocks = blocks;
         this.userAvatar = userAvatar;
-        this.bannerImage = bannerImage;
+        this.bannerAssetId = bannerAssetId;
     }
 
     /** A new report authored by the signed-in user, whose profile details come from `author`. */
@@ -118,7 +131,7 @@ export class TripReport {
             relevantPages: this.relevantPages,
             blocks: this.blocks,
             userAvatar: this.userAvatar,
-            bannerImage: this.bannerImage,
+            bannerAssetId: this.bannerAssetId,
             ...changes,
         };
         return new TripReport(
@@ -129,7 +142,7 @@ export class TripReport {
             next.relevantPages,
             next.blocks,
             next.userAvatar,
-            next.bannerImage,
+            next.bannerAssetId,
         );
     }
 
@@ -152,9 +165,12 @@ export class TripReport {
         return this.copy({ dates });
     }
 
-    /** Pass undefined to clear the banner image. */
-    withBannerImage(bannerImage: string | undefined): TripReport {
-        return this.copy({ bannerImage });
+    /**
+     * Sets the banner to a library image asset id. Pass `undefined` (or blank) to clear it.
+     * Videos are not modeled here — the app must only pick images for the banner.
+     */
+    withBannerAssetId(bannerAssetId: string | undefined): TripReport {
+        return this.copy({ bannerAssetId: parseOptionalBannerAssetId(bannerAssetId) });
     }
 
     withRelevantPages(relevantPages: TripReportPage[]): TripReport {
@@ -216,7 +232,7 @@ export class TripReport {
             blocks: this.blocks.map((block) => block.toJSON()),
             userAvatar: this.userAvatar.map((avatar) => avatar.toJSON()),
         };
-        if (this.bannerImage != null) json.bannerImage = this.bannerImage;
+        if (this.bannerAssetId != null) json.bannerAssetId = this.bannerAssetId;
         return json;
     }
 
@@ -229,6 +245,7 @@ export class TripReport {
             throw new Error('TripReport JSON is missing an id');
         }
         const createdAt = new Date(json.createdAt);
+        const legacy = json as TripReportJson & { bannerImage?: unknown };
         return new TripReport(
             json.id,
             Number.isNaN(createdAt.getTime()) ? new Date() : createdAt,
@@ -237,7 +254,8 @@ export class TripReport {
             parseEach(json.relevantPages, (page) => PagePreview.fromResult(page) as TripReportPage),
             parseEach(json.blocks, (block) => TripReportBlock.fromResult(block)),
             parseEach(json.userAvatar, UserAvatar.fromJSON),
-            typeof json.bannerImage === 'string' ? json.bannerImage : undefined,
+            parseOptionalBannerAssetId(json.bannerAssetId) ??
+                parseOptionalBannerAssetId(legacy.bannerImage),
         );
     }
 }
