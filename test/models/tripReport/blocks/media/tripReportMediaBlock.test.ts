@@ -13,49 +13,53 @@ function item(assetId: string, kind: TripReportMediaKind = TripReportMediaKind.I
 
 describe('TripReportMediaBlock', () => {
     it('is a TripReportBlock with the media block type', () => {
-        const block = TripReportMediaBlock.createEmpty(10);
+        const block = TripReportMediaBlock.createEmpty();
         expect(block).toBeInstanceOf(TripReportBlock);
         expect(block.blockType).toBe(TripReportBlockType.Media);
         expect(block.id).toMatch(/^media-/);
-        expect(block.maxItems).toBe(10);
         expect(block.items).toEqual([]);
-        expect(block.canAddItem).toBe(true);
-        expect(block.remainingSlots).toBe(10);
     });
 
     it('round-trips through JSON', () => {
         const media = item('asset-1').withCaption('Pool');
-        const block = TripReportMediaBlock.createEmpty(6).withItemAdded(media);
+        const block = TripReportMediaBlock.createEmpty().withItemAdded(media);
         const json = JSON.parse(JSON.stringify(block.toJSON()));
         expect(json).toEqual({
             blockType: 'media',
             id: block.id,
-            maxItems: 6,
             items: [media.toJSON()],
         });
+        expect(json).not.toHaveProperty('maxItems');
         expect(TripReportMediaBlock.fromResult(json)).toEqual(block);
         expect(TripReportBlock.fromResult(json)).toEqual(block);
     });
 
-    it('enforces maxItems when adding', () => {
-        const block = TripReportMediaBlock.createEmpty(2)
+    it('appends every item', () => {
+        const block = TripReportMediaBlock.createEmpty()
             .withItemAdded(item('a'))
             .withItemAdded(item('b'))
-            .withItemAdded(item('c'));
-        expect(block.items).toHaveLength(2);
-        expect(block.canAddItem).toBe(false);
-        expect(block.withItemsAdded([item('d'), item('e')]).items).toHaveLength(2);
+            .withItemsAdded([item('c'), item('d')]);
+        expect(block.items.map((entry) => entry.assetId)).toEqual(['a', 'b', 'c', 'd']);
+        expect(block.withItemsAdded([])).toBe(block);
     });
 
-    it('truncates withItemsAdded to remaining slots', () => {
-        const block = TripReportMediaBlock.createEmpty(3).withItemAdded(item('a'));
-        const next = block.withItemsAdded([item('b'), item('c'), item('d')]);
-        expect(next.items.map((i) => i.assetId)).toEqual(['a', 'b', 'c']);
+    it('reads older JSON that still includes maxItems without truncating', () => {
+        const block = TripReportMediaBlock.fromResult({
+            blockType: 'media',
+            id: 'media-1',
+            maxItems: 1,
+            items: [
+                { id: 'i1', assetId: 'a', kind: 'image', caption: '' },
+                { id: 'i2', assetId: 'b', kind: 'video', caption: '' },
+            ],
+        });
+        expect(block.items.map((entry) => entry.assetId)).toEqual(['a', 'b']);
+        expect(block.toJSON()).not.toHaveProperty('maxItems');
     });
 
     it('updates captions and replaces assets', () => {
         const media = item('old');
-        const block = TripReportMediaBlock.createEmpty(5)
+        const block = TripReportMediaBlock.createEmpty()
             .withItemAdded(media)
             .withItemCaption(media.id, 'New caption')
             .withItemAsset(media.id, 'fresh', TripReportMediaKind.Video);
@@ -73,7 +77,7 @@ describe('TripReportMediaBlock', () => {
             kind: TripReportMediaKind.Image,
             caption: 'Replaced',
         });
-        const block = TripReportMediaBlock.createEmpty(5)
+        const block = TripReportMediaBlock.createEmpty()
             .withItemAdded(a)
             .withItemAdded(b)
             .withItemReplaced(b.id, replacement)
@@ -88,7 +92,7 @@ describe('TripReportMediaBlock', () => {
         const a = item('a');
         const b = item('b');
         const c = item('c');
-        const block = TripReportMediaBlock.createEmpty(5)
+        const block = TripReportMediaBlock.createEmpty()
             .withItemAdded(a)
             .withItemAdded(b)
             .withItemAdded(c);
@@ -112,7 +116,6 @@ describe('TripReportMediaBlock', () => {
         const block = TripReportMediaBlock.fromResult({
             blockType: 'media',
             id: 'media-1',
-            maxItems: 10,
             items: [
                 { id: 'ok', assetId: 'a1', kind: 'image', caption: '' },
                 { id: '', assetId: 'bad', kind: 'image', caption: '' },
@@ -124,11 +127,12 @@ describe('TripReportMediaBlock', () => {
     });
 
     it('rejects invalid payloads', () => {
-        expect(() => TripReportMediaBlock.fromResult({ blockType: 'media', id: 'm1' })).toThrow(
-            'TripReportMediaBlock.maxItems must be a positive integer',
+        expect(TripReportMediaBlock.fromResult({ blockType: 'media', id: 'm1' }).items).toEqual([]);
+        expect(() => TripReportMediaBlock.fromResult({ blockType: 'media', id: 'm1', items: {} })).toThrow(
+            'TripReportMediaBlock.items must be an array',
         );
-        expect(() =>
-            TripReportMediaBlock.fromResult({ blockType: 'text', id: 'm1', maxItems: 1 }),
-        ).toThrow('TripReportMediaBlock.blockType must be "media"');
+        expect(() => TripReportMediaBlock.fromResult({ blockType: 'text', id: 'm1' })).toThrow(
+            'TripReportMediaBlock.blockType must be "media"',
+        );
     });
 });

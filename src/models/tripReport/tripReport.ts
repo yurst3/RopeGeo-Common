@@ -6,16 +6,27 @@ import { UserAvatar, type UserAvatarFields, type UserAvatarJson } from './userAv
 import './blocks/registerTripReportBlockParsers';
 import { TripReportBlock, type TripReportBlockJson } from './blocks/tripReportBlock';
 import { TripReportBlockType } from './blocks/tripReportBlockType';
+import { TripReportMediaBlock } from './blocks/media/tripReportMediaBlock';
+import { TripReportMediaItem, TripReportMediaKind } from './blocks/media/tripReportMediaItem';
 import { TripReportDates, type TripReportDatesJson } from './tripReportDates';
 
 /** Saved pages may be offline previews, so a linked page can be either kind. */
 export type TripReportPage = OnlinePagePreview | OfflinePagePreview;
 
 export const DEFAULT_TRIP_REPORT_TITLE = 'My Trip Report';
-export const MAX_TRIP_REPORT_MAP_BLOCKS = 3;
-export const MAX_TRIP_REPORT_MEDIA_BLOCKS = 5;
-/** Default max media items per media block when the app creates an empty one. */
-export const DEFAULT_MAX_MEDIA_ITEMS_PER_BLOCK = 10;
+
+/**
+ * Caps the app enforces on a report. Owned by the app (Mobile), not stored in JSON, so they can
+ * change without a Common release. Pass the same values into {@link TripReport.createDraft} and
+ * {@link TripReport.fromJSON}.
+ */
+export type TripReportLimits = {
+    maxMapBlocks: number;
+    /** Images across every media block. Media blocks themselves are not capped. */
+    maxImages: number;
+    /** Videos across every media block. Media blocks themselves are not capped. */
+    maxVideos: number;
+};
 
 /** Bump when the stored JSON shape changes in a way {@link TripReport.fromJSON} must handle. */
 export const TRIP_REPORT_SCHEMA_VERSION = 2;
@@ -48,6 +59,7 @@ type TripReportFields = {
     blocks: TripReportBlock[];
     userAvatar: UserAvatar[];
     bannerAssetId?: string;
+    limits: TripReportLimits;
 };
 
 /** Parses each entry, dropping any that are malformed instead of failing the whole report. */
@@ -70,6 +82,34 @@ function parseOptionalBannerAssetId(value: unknown): string | undefined {
     return trimmed.length > 0 ? trimmed : undefined;
 }
 
+function assertPositiveInteger(value: unknown, context: string): number {
+    if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
+        throw new Error(`${context} must be a positive integer, got: ${JSON.stringify(value)}`);
+    }
+    return value;
+}
+
+function parseLimits(limits: TripReportLimits): TripReportLimits {
+    return {
+        maxMapBlocks: assertPositiveInteger(limits.maxMapBlocks, 'TripReport.maxMapBlocks'),
+        maxImages: assertPositiveInteger(limits.maxImages, 'TripReport.maxImages'),
+        maxVideos: assertPositiveInteger(limits.maxVideos, 'TripReport.maxVideos'),
+    };
+}
+
+function countMedia(blocks: readonly TripReportBlock[]): { images: number; videos: number } {
+    let images = 0;
+    let videos = 0;
+    for (const block of blocks) {
+        if (!(block instanceof TripReportMediaBlock)) continue;
+        for (const item of block.items) {
+            if (item.kind === TripReportMediaKind.Video) videos += 1;
+            else images += 1;
+        }
+    }
+    return { images, videos };
+}
+
 /**
  * A trip report being written. Every `with…` method returns a new report, so it can be held
  * directly in React state.
@@ -90,6 +130,10 @@ export class TripReport {
      * Undefined when none has been chosen. Always an image — videos are not allowed.
      */
     readonly bannerAssetId?: string;
+    /** App-owned caps. Not written to JSON; supplied again when a report is loaded. */
+    readonly maxMapBlocks: number;
+    readonly maxImages: number;
+    readonly maxVideos: number;
 
     constructor(
         id: string,
@@ -99,8 +143,10 @@ export class TripReport {
         relevantPages: TripReportPage[],
         blocks: TripReportBlock[],
         userAvatar: UserAvatar[],
-        bannerAssetId?: string,
+        bannerAssetId: string | undefined,
+        limits: TripReportLimits,
     ) {
+        const parsedLimits = parseLimits(limits);
         this.id = id;
         this.createdAt = createdAt;
         this.title = title;
@@ -109,10 +155,17 @@ export class TripReport {
         this.blocks = blocks;
         this.userAvatar = userAvatar;
         this.bannerAssetId = bannerAssetId;
+        this.maxMapBlocks = parsedLimits.maxMapBlocks;
+        this.maxImages = parsedLimits.maxImages;
+        this.maxVideos = parsedLimits.maxVideos;
     }
 
     /** A new report authored by the signed-in user, whose profile details come from `author`. */
-    static createDraft(author: UserAvatarFields, now: Date = new Date()): TripReport {
+    static createDraft(
+        author: UserAvatarFields,
+        limits: TripReportLimits,
+        now: Date = new Date(),
+    ): TripReport {
         return new TripReport(
             createUuidV4(),
             now,
@@ -121,6 +174,8 @@ export class TripReport {
             [],
             [],
             [UserAvatar.create(author)],
+            undefined,
+            limits,
         );
     }
 
@@ -132,6 +187,7 @@ export class TripReport {
             blocks: this.blocks,
             userAvatar: this.userAvatar,
             bannerAssetId: this.bannerAssetId,
+            limits: this.limits,
             ...changes,
         };
         return new TripReport(
@@ -143,7 +199,16 @@ export class TripReport {
             next.blocks,
             next.userAvatar,
             next.bannerAssetId,
+            next.limits,
         );
+    }
+
+    private get limits(): TripReportLimits {
+        return {
+            maxMapBlocks: this.maxMapBlocks,
+            maxImages: this.maxImages,
+            maxVideos: this.maxVideos,
+        };
     }
 
     /** Kept exactly as typed (even blank) so the editor can show it; see {@link validationErrors}. */
@@ -186,26 +251,40 @@ export class TripReport {
     }
 
     get canAddMapBlock(): boolean {
-        return this.mapBlockCount < MAX_TRIP_REPORT_MAP_BLOCKS;
+        return this.mapBlockCount < this.maxMapBlocks;
     }
 
     get mediaBlockCount(): number {
         return this.blocks.filter((block) => block.blockType === TripReportBlockType.Media).length;
     }
 
-    get canAddMediaBlock(): boolean {
-        return this.mediaBlockCount < MAX_TRIP_REPORT_MEDIA_BLOCKS;
+    get imageCount(): number {
+        return countMedia(this.blocks).images;
     }
 
-    /** Map / media blocks past their report caps are ignored. */
+    get videoCount(): number {
+        return countMedia(this.blocks).videos;
+    }
+
+    get canAddImage(): boolean {
+        return this.imageCount < this.maxImages;
+    }
+
+    get canAddVideo(): boolean {
+        return this.videoCount < this.maxVideos;
+    }
+
+    /**
+     * Map blocks past {@link maxMapBlocks} are ignored. Media blocks are not counted; their items
+     * are kept only while the report is under {@link maxImages} and {@link maxVideos}. Items
+     * already on the report stay even if a lower cap is supplied later.
+     */
     withBlockAdded(block: TripReportBlock): TripReport {
         if (block.blockType === TripReportBlockType.Map && !this.canAddMapBlock) {
             return this;
         }
-        if (block.blockType === TripReportBlockType.Media && !this.canAddMediaBlock) {
-            return this;
-        }
-        return this.copy({ blocks: [...this.blocks, block] });
+        const next = block instanceof TripReportMediaBlock ? this.fitMediaItems(undefined, block) : block;
+        return this.copy({ blocks: [...this.blocks, next] });
     }
 
     withBlockUpdated(
@@ -213,8 +292,83 @@ export class TripReport {
         update: (block: TripReportBlock) => TripReportBlock,
     ): TripReport {
         return this.copy({
-            blocks: this.blocks.map((block) => (block.id === blockId ? update(block) : block)),
+            blocks: this.blocks.map((block) => {
+                if (block.id !== blockId) return block;
+                const next = update(block);
+                if (!(next instanceof TripReportMediaBlock)) return next;
+                const previous = block instanceof TripReportMediaBlock ? block : undefined;
+                return this.fitMediaItems(previous, next);
+            }),
         });
+    }
+
+    /**
+     * Drops new images and videos that would pass the report caps. Items already on `previous`
+     * keep their slot first, including when a later load uses a lower cap, so a kind change
+     * cannot take a slot from media that is already on the report. A kind change that would
+     * pass the new kind's cap keeps the previous item.
+     */
+    private fitMediaItems(
+        previous: TripReportMediaBlock | undefined,
+        next: TripReportMediaBlock,
+    ): TripReportMediaBlock {
+        const used = countMedia(this.blocks.filter((block) => block.id !== next.id));
+        const previousById = new Map(previous?.items.map((item) => [item.id, item]) ?? []);
+        let images = used.images;
+        let videos = used.videos;
+        const seen = new Set<string>();
+        const resolved: Array<TripReportMediaItem | null> = [];
+
+        const countOf = (kind: TripReportMediaKind) =>
+            kind === TripReportMediaKind.Video ? videos : images;
+        const maxOf = (kind: TripReportMediaKind) =>
+            kind === TripReportMediaKind.Video ? this.maxVideos : this.maxImages;
+        const reserve = (kind: TripReportMediaKind) => {
+            if (kind === TripReportMediaKind.Video) videos += 1;
+            else images += 1;
+        };
+
+        for (const item of next.items) {
+            if (seen.has(item.id)) {
+                resolved.push(null);
+                continue;
+            }
+            seen.add(item.id);
+            const prior = previousById.get(item.id);
+            if (prior != null && prior.kind === item.kind) {
+                reserve(item.kind);
+                resolved.push(item);
+                continue;
+            }
+            resolved.push(null);
+        }
+
+        seen.clear();
+        const kept: TripReportMediaItem[] = [];
+        for (let index = 0; index < next.items.length; index++) {
+            const reserved = resolved[index];
+            if (reserved != null) {
+                kept.push(reserved);
+                seen.add(reserved.id);
+                continue;
+            }
+            const item = next.items[index]!;
+            if (seen.has(item.id)) continue;
+            const prior = previousById.get(item.id);
+            if (countOf(item.kind) < maxOf(item.kind)) {
+                reserve(item.kind);
+                kept.push(item);
+                seen.add(item.id);
+                continue;
+            }
+            if (prior != null) {
+                reserve(prior.kind);
+                kept.push(prior);
+                seen.add(prior.id);
+            }
+        }
+
+        return next.withItems(kept);
     }
 
     withBlockRemoved(blockId: string): TripReport {
@@ -240,7 +394,7 @@ export class TripReport {
      * Rebuilds a stored report. Malformed pages, blocks, or avatars are dropped so one bad entry
      * doesn't lose the rest of the draft; a missing id or dates throws.
      */
-    static fromJSON(json: TripReportJson): TripReport {
+    static fromJSON(json: TripReportJson, limits: TripReportLimits): TripReport {
         if (typeof json.id !== 'string' || json.id.length === 0) {
             throw new Error('TripReport JSON is missing an id');
         }
@@ -256,6 +410,7 @@ export class TripReport {
             parseEach(json.userAvatar, UserAvatar.fromJSON),
             parseOptionalBannerAssetId(json.bannerAssetId) ??
                 parseOptionalBannerAssetId(legacy.bannerImage),
+            limits,
         );
     }
 }

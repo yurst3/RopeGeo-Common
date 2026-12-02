@@ -11,61 +11,51 @@ export type TripReportMediaBlockJson = {
     blockType: TripReportBlockType.Media;
     id: string;
     items: TripReportMediaItemJson[];
-    maxItems: number;
 };
 
 type MediaBlockFields = {
     items: TripReportMediaItem[];
-    maxItems: number;
 };
 
 /**
  * A media section of a trip report: an ordered list of library-referenced images/videos, each
- * with its own caption. {@link maxItems} is set by the app at creation and persisted.
+ * with its own caption. Item count is unbounded here; the report caps total images and videos.
  */
 export class TripReportMediaBlock extends TripReportBlock {
     readonly blockType = TripReportBlockType.Media;
     readonly items: TripReportMediaItem[];
-    /** Max media items retained. Set by the app at creation (e.g. Mobile's per-block constant). */
-    readonly maxItems: number;
 
-    constructor(id: string, maxItems: number, items: TripReportMediaItem[] = []) {
+    constructor(id: string, items: TripReportMediaItem[] = []) {
         super(id);
-        this.maxItems = assertPositiveInteger(maxItems, 'TripReportMediaBlock.maxItems');
         this.items = items;
     }
 
-    static createEmpty(maxItems: number): TripReportMediaBlock {
-        return new TripReportMediaBlock(createBlockId(TripReportBlockType.Media), maxItems);
-    }
-
-    get remainingSlots(): number {
-        return Math.max(0, this.maxItems - this.items.length);
-    }
-
-    get canAddItem(): boolean {
-        return this.remainingSlots > 0;
+    static createEmpty(): TripReportMediaBlock {
+        return new TripReportMediaBlock(createBlockId(TripReportBlockType.Media));
     }
 
     private copy(changes: Partial<MediaBlockFields>): TripReportMediaBlock {
-        return new TripReportMediaBlock(
-            this.id,
-            changes.maxItems ?? this.maxItems,
-            changes.items ?? this.items,
-        );
+        return new TripReportMediaBlock(this.id, changes.items ?? this.items);
     }
 
-    /** Items past {@link maxItems} are ignored. */
     withItemAdded(item: TripReportMediaItem): TripReportMediaBlock {
-        if (!this.canAddItem) return this;
         return this.copy({ items: [...this.items, item] });
     }
 
-    /** Appends until {@link maxItems}; extras are ignored. */
     withItemsAdded(items: TripReportMediaItem[]): TripReportMediaBlock {
-        if (items.length === 0 || !this.canAddItem) return this;
-        const room = this.remainingSlots;
-        return this.copy({ items: [...this.items, ...items.slice(0, room)] });
+        if (items.length === 0) return this;
+        return this.copy({ items: [...this.items, ...items] });
+    }
+
+    /** Replaces the item list. Same contents (by reference, in order) return this block. */
+    withItems(items: readonly TripReportMediaItem[]): TripReportMediaBlock {
+        if (
+            items.length === this.items.length &&
+            items.every((item, index) => item === this.items[index])
+        ) {
+            return this;
+        }
+        return this.copy({ items: [...items] });
     }
 
     withItemRemoved(itemId: string): TripReportMediaBlock {
@@ -161,39 +151,34 @@ export class TripReportMediaBlock extends TripReportBlock {
             blockType: this.blockType,
             id: this.id,
             items: this.items.map((item) => item.toJSON()),
-            maxItems: this.maxItems,
         };
     }
 
+    /**
+     * `maxItems` from older JSON is ignored. Saved items are kept even when there are more of
+     * them than a report's current image or video cap; the report enforces that cap when items
+     * are added.
+     */
     static fromResult(result: unknown): TripReportMediaBlock {
         const r = TripReportBlock.assertBlockType(result, TripReportBlockType.Media, 'TripReportMediaBlock');
         const id = TripReportBlock.assertNonEmptyString(r.id, 'TripReportMediaBlock.id');
-        const maxItems = assertPositiveInteger(r.maxItems, 'TripReportMediaBlock.maxItems');
         const rawItems = r.items;
         if (rawItems === undefined || rawItems === null) {
-            return new TripReportMediaBlock(id, maxItems, []);
+            return new TripReportMediaBlock(id, []);
         }
         if (!Array.isArray(rawItems)) {
             throw new Error('TripReportMediaBlock.items must be an array');
         }
         const items: TripReportMediaItem[] = [];
         for (const entry of rawItems) {
-            if (items.length >= maxItems) break;
             try {
                 items.push(TripReportMediaItem.fromJSON(entry as TripReportMediaItemJson));
             } catch (error) {
                 console.warn('[TripReportMediaBlock] skipped invalid media item', error);
             }
         }
-        return new TripReportMediaBlock(id, maxItems, items);
+        return new TripReportMediaBlock(id, items);
     }
-}
-
-function assertPositiveInteger(value: unknown, context: string): number {
-    if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
-        throw new Error(`${context} must be a positive integer, got: ${JSON.stringify(value)}`);
-    }
-    return value;
 }
 
 registerTripReportBlockParser(TripReportBlockType.Media, (res) => TripReportMediaBlock.fromResult(res));

@@ -14,7 +14,7 @@ describe('TripReportBlock.fromResult', () => {
     it('dispatches to the concrete block by blockType', () => {
         const text = TripReportTextBlock.createEmpty().withHeader('Notes');
         const map = TripReportMapBlock.createEmpty(10).withWaypointAppendedToActive([-109.5, 38.5]);
-        const media = TripReportMediaBlock.createEmpty(10).withItemAdded(
+        const media = TripReportMediaBlock.createEmpty().withItemAdded(
             TripReportMediaItem.create({ assetId: 'a1', kind: TripReportMediaKind.Image }),
         );
         const parsedText = TripReportBlock.fromResult(JSON.parse(JSON.stringify(text.toJSON())));

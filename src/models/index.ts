@@ -279,12 +279,10 @@ export { toKml } from './mapFile/util/export/toKml';
 export { xmlEscape } from './mapFile/util/export/xml';
 export {
     DEFAULT_TRIP_REPORT_TITLE,
-    DEFAULT_MAX_MEDIA_ITEMS_PER_BLOCK,
-    MAX_TRIP_REPORT_MAP_BLOCKS,
-    MAX_TRIP_REPORT_MEDIA_BLOCKS,
     TRIP_REPORT_SCHEMA_VERSION,
     TripReport,
     type TripReportJson,
+    type TripReportLimits,
     type TripReportPage,
     type TripReportValidationError,
 } from './tripReport/tripReport';
