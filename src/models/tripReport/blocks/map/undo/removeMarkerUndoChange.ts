@@ -1,4 +1,5 @@
 import type { TripReportMapBlock } from '../tripReportMapBlock';
+import type { TripReportLinkTarget } from '../../../tripReportFeatureRef';
 import { TripReportMarker, type TripReportMarkerJson } from '../../../tripReportMarker';
 import { MapBlockUndoChange } from './mapBlockUndoChange';
 
@@ -6,6 +7,8 @@ export type RemoveMarkerUndoChangeJson = {
     type: 'removeMarker';
     marker: TripReportMarkerJson;
     index: number;
+    /** Text blocks and media items that were linked to the marker when it was removed. */
+    links?: TripReportLinkTarget[];
 };
 
 /** Undoes {@link TripReportMapBlock.withMarkerRemoved} by re-inserting the marker. */
@@ -13,11 +16,17 @@ export class RemoveMarkerUndoChange extends MapBlockUndoChange {
     readonly type = 'removeMarker' as const;
     readonly marker: TripReportMarkerJson;
     readonly index: number;
+    readonly links: readonly TripReportLinkTarget[];
 
-    constructor(marker: TripReportMarkerJson, index: number) {
+    constructor(marker: TripReportMarkerJson, index: number, links: readonly TripReportLinkTarget[] = []) {
         super();
         this.marker = marker;
         this.index = index;
+        this.links = links;
+    }
+
+    withLinks(targets: readonly TripReportLinkTarget[]): RemoveMarkerUndoChange {
+        return new RemoveMarkerUndoChange(this.marker, this.index, targets);
     }
 
     apply(block: TripReportMapBlock): TripReportMapBlock {
@@ -28,7 +37,9 @@ export class RemoveMarkerUndoChange extends MapBlockUndoChange {
     }
 
     toJSON(): RemoveMarkerUndoChangeJson {
-        return { type: this.type, marker: this.marker, index: this.index };
+        const json: RemoveMarkerUndoChangeJson = { type: this.type, marker: this.marker, index: this.index };
+        if (this.links.length > 0) json.links = this.links.map((target) => ({ ...target }));
+        return json;
     }
 
     static fromResult(result: unknown): RemoveMarkerUndoChange {
@@ -41,6 +52,7 @@ export class RemoveMarkerUndoChange extends MapBlockUndoChange {
         return new RemoveMarkerUndoChange(
             markerJson,
             MapBlockUndoChange.assertNonNegativeInteger(r.index, 'RemoveMarkerUndoChange.index'),
+            MapBlockUndoChange.parseLinkTargets(r.links),
         );
     }
 }

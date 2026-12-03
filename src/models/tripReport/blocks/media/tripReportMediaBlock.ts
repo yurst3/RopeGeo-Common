@@ -1,3 +1,4 @@
+import type { TripReportFeatureRef } from '../../tripReportFeatureRef';
 import { createBlockId } from '../createBlockId';
 import { registerTripReportBlockParser, TripReportBlock } from '../tripReportBlock';
 import { TripReportBlockType } from '../tripReportBlockType';
@@ -11,23 +12,48 @@ export type TripReportMediaBlockJson = {
     blockType: TripReportBlockType.Media;
     id: string;
     items: TripReportMediaItemJson[];
+    /** The map block new located media is marked on. Kept while auto-linking is switched off. */
+    autoLinkMapBlockId?: string;
+    /** Whether newly added located media gets a marker on {@link autoLinkMapBlockId}. */
+    autoLinkEnabled?: boolean;
 };
 
 type MediaBlockFields = {
     items: TripReportMediaItem[];
+    autoLinkMapBlockId: string | undefined;
+    autoLinkEnabled: boolean;
 };
 
 /**
  * A media section of a trip report: an ordered list of library-referenced images/videos, each
  * with its own caption. Item count is unbounded here; the report caps total images and videos.
+ *
+ * The block can also remember a map block to mark photo locations on ({@link autoLinkMapBlockId})
+ * and whether that is switched on ({@link autoLinkEnabled}). They are separate so turning the
+ * setting off keeps the chosen map. The flag is only ever on while a map is chosen.
  */
 export class TripReportMediaBlock extends TripReportBlock {
     readonly blockType = TripReportBlockType.Media;
     readonly items: TripReportMediaItem[];
+    /** The remembered target map block, or undefined when none has been chosen. */
+    readonly autoLinkMapBlockId?: string;
+    /** True only while auto-linking is on; always false when there is no target map. */
+    readonly autoLinkEnabled: boolean;
 
-    constructor(id: string, items: TripReportMediaItem[] = []) {
+    constructor(
+        id: string,
+        items: TripReportMediaItem[] = [],
+        autoLinkMapBlockId?: string,
+        autoLinkEnabled = false,
+    ) {
         super(id);
         this.items = items;
+        const target =
+            typeof autoLinkMapBlockId === 'string' && autoLinkMapBlockId.trim().length > 0
+                ? autoLinkMapBlockId
+                : undefined;
+        this.autoLinkMapBlockId = target;
+        this.autoLinkEnabled = target !== undefined && autoLinkEnabled;
     }
 
     static createEmpty(): TripReportMediaBlock {
@@ -35,7 +61,31 @@ export class TripReportMediaBlock extends TripReportBlock {
     }
 
     private copy(changes: Partial<MediaBlockFields>): TripReportMediaBlock {
-        return new TripReportMediaBlock(this.id, changes.items ?? this.items);
+        return new TripReportMediaBlock(
+            this.id,
+            changes.items ?? this.items,
+            'autoLinkMapBlockId' in changes ? changes.autoLinkMapBlockId : this.autoLinkMapBlockId,
+            changes.autoLinkEnabled ?? this.autoLinkEnabled,
+        );
+    }
+
+    /**
+     * Chooses the map new located media is marked on, or clears it with `undefined` (which also
+     * turns auto-linking off). Does not change whether auto-linking is on.
+     */
+    withAutoLinkMapBlockId(mapBlockId: string | undefined): TripReportMediaBlock {
+        const target = mapBlockId?.trim() ? mapBlockId : undefined;
+        if (target === this.autoLinkMapBlockId) return this;
+        return this.copy({
+            autoLinkMapBlockId: target,
+            autoLinkEnabled: target === undefined ? false : this.autoLinkEnabled,
+        });
+    }
+
+    /** Turns auto-linking on or off, keeping the chosen map. Turning it on needs a chosen map. */
+    withAutoLinkEnabled(enabled: boolean): TripReportMediaBlock {
+        const next = enabled && this.autoLinkMapBlockId !== undefined;
+        return next === this.autoLinkEnabled ? this : this.copy({ autoLinkEnabled: next });
     }
 
     withItemAdded(item: TripReportMediaItem): TripReportMediaBlock {
@@ -71,7 +121,13 @@ export class TripReportMediaBlock extends TripReportBlock {
             found = true;
             return item.id === itemId
                 ? item
-                : new TripReportMediaItem(itemId, item.assetId, item.kind, item.caption);
+                : new TripReportMediaItem(
+                      itemId,
+                      item.assetId,
+                      item.kind,
+                      item.caption,
+                      item.linkedFeature,
+                  );
         });
         return found ? this.copy({ items: next }) : this;
     }
@@ -84,6 +140,20 @@ export class TripReportMediaBlock extends TripReportBlock {
             return item.withCaption(caption);
         });
         return found ? this.copy({ items: next }) : this;
+    }
+
+    /** Links an item to `ref`, or removes its link with `undefined`. Unknown ids are ignored. */
+    withItemLinkedFeature(itemId: string, ref: TripReportFeatureRef | undefined): TripReportMediaBlock {
+        let found = false;
+        let changed = false;
+        const next = this.items.map((item) => {
+            if (item.id !== itemId) return item;
+            found = true;
+            const updated = item.withLinkedFeature(ref);
+            if (updated !== item) changed = true;
+            return updated;
+        });
+        return found && changed ? this.copy({ items: next }) : this;
     }
 
     /** Convenience for re-picking media onto an existing slot while keeping its id. */
@@ -147,11 +217,16 @@ export class TripReportMediaBlock extends TripReportBlock {
     }
 
     toJSON(): TripReportMediaBlockJson {
-        return {
+        const json: TripReportMediaBlockJson = {
             blockType: this.blockType,
             id: this.id,
             items: this.items.map((item) => item.toJSON()),
         };
+        if (this.autoLinkMapBlockId !== undefined) {
+            json.autoLinkMapBlockId = this.autoLinkMapBlockId;
+            if (this.autoLinkEnabled) json.autoLinkEnabled = true;
+        }
+        return json;
     }
 
     /**
@@ -163,8 +238,13 @@ export class TripReportMediaBlock extends TripReportBlock {
         const r = TripReportBlock.assertBlockType(result, TripReportBlockType.Media, 'TripReportMediaBlock');
         const id = TripReportBlock.assertNonEmptyString(r.id, 'TripReportMediaBlock.id');
         const rawItems = r.items;
+        const autoLinkMapBlockId =
+            typeof r.autoLinkMapBlockId === 'string' && r.autoLinkMapBlockId.trim().length > 0
+                ? r.autoLinkMapBlockId
+                : undefined;
+        const autoLinkEnabled = r.autoLinkEnabled === true;
         if (rawItems === undefined || rawItems === null) {
-            return new TripReportMediaBlock(id, []);
+            return new TripReportMediaBlock(id, [], autoLinkMapBlockId, autoLinkEnabled);
         }
         if (!Array.isArray(rawItems)) {
             throw new Error('TripReportMediaBlock.items must be an array');
@@ -177,7 +257,7 @@ export class TripReportMediaBlock extends TripReportBlock {
                 console.warn('[TripReportMediaBlock] skipped invalid media item', error);
             }
         }
-        return new TripReportMediaBlock(id, items);
+        return new TripReportMediaBlock(id, items, autoLinkMapBlockId, autoLinkEnabled);
     }
 }
 

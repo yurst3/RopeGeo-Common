@@ -1,3 +1,4 @@
+import { parseTripReportLinkTarget, type TripReportLinkTarget } from '../../../tripReportFeatureRef';
 import type { TripReportMapBlock } from '../tripReportMapBlock';
 import type { MapBlockUndoChangeJson } from './mapBlockUndoChangeJson';
 
@@ -17,6 +18,15 @@ export abstract class MapBlockUndoChange {
     abstract toJSON(): MapBlockUndoChangeJson;
 
     /**
+     * A copy that also remembers which text blocks and media items were linked to the feature
+     * this entry restores, so {@link TripReport.withMapBlockUndone} can re-link them. Only the
+     * remove-marker and remove-segment entries keep them; every other entry returns itself.
+     */
+    withLinks(_targets: readonly TripReportLinkTarget[]): MapBlockUndoChange {
+        return this;
+    }
+
+    /**
      * Parses a stored undo entry. Uses a deferred require so concrete subclasses can extend this
      * class without a circular import.
      */
@@ -25,6 +35,23 @@ export abstract class MapBlockUndoChange {
             parseMapBlockUndoChange: (value: unknown) => MapBlockUndoChange;
         };
         return parseMapBlockUndoChange(result);
+    }
+
+    /**
+     * Parses stored link targets leniently: a missing or non-array value is empty, and invalid
+     * entries are dropped.
+     */
+    protected static parseLinkTargets(value: unknown): TripReportLinkTarget[] {
+        if (!Array.isArray(value)) return [];
+        const targets: TripReportLinkTarget[] = [];
+        for (const entry of value) {
+            try {
+                targets.push(parseTripReportLinkTarget(entry));
+            } catch (error) {
+                console.warn('[MapBlockUndoChange] dropped invalid link target', error);
+            }
+        }
+        return targets;
     }
 
     protected static assertNonEmptyString(value: unknown, context: string): string {

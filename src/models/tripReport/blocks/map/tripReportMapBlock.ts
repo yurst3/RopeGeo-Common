@@ -1,6 +1,7 @@
 import type { Feature, GeoJsonProperties, Point } from 'geojson';
 import { EnrichedGeoJsonMapFile } from '../../../mapFile/enrichedGeoJsonMapFile';
 import { LEGEND_ID_PROPERTY, ROPEGEO_PROPERTY, STYLE_PROPERTY } from '../../../mapFile/util/properties';
+import { Bounds } from '../../../minimap/bounds';
 import { LegendItem } from '../../../minimap/legend/abstract/legendItem';
 import {
     TripReportLineSegment,
@@ -49,6 +50,14 @@ export type TripReportMapBlockJson = {
      */
     maxUndoStackSize?: number;
 };
+
+/**
+ * A feature other blocks can link to, found by id. Imported polygons are not linkable yet.
+ * `bounds` is null for a segment that has no waypoints.
+ */
+export type TripReportLinkableFeature =
+    | { kind: 'segment'; segment: TripReportLineSegment; bounds: Bounds | null }
+    | { kind: 'marker'; marker: TripReportMarker; bounds: Bounds };
 
 export type ImportMapFileOptions = {
     /**
@@ -201,6 +210,31 @@ export class TripReportMapBlock extends TripReportBlock {
             this.segments.some((segment) => segment.id === id) ||
             this.markers.some((marker) => marker.id === id)
         );
+    }
+
+    /** Whether a segment or marker (the features other blocks can link to) uses `featureId`. */
+    hasFeature(featureId: string): boolean {
+        return (
+            this.segments.some((segment) => segment.id === featureId) ||
+            this.markers.some((marker) => marker.id === featureId)
+        );
+    }
+
+    /** The segment or marker with `featureId`, or undefined when there is none. */
+    findFeature(featureId: string): TripReportLinkableFeature | undefined {
+        const segment = this.segments.find((entry) => entry.id === featureId);
+        if (segment != null) return { kind: 'segment', segment, bounds: segment.bounds };
+        const marker = this.markers.find((entry) => entry.id === featureId);
+        if (marker != null) {
+            const [lng, lat] = marker.position;
+            return { kind: 'marker', marker, bounds: new Bounds(lat, lat, lng, lng) };
+        }
+        return undefined;
+    }
+
+    /** Whether the block has any segment or marker to link to. */
+    get hasLinkableFeatures(): boolean {
+        return this.segments.length > 0 || this.markers.length > 0;
     }
 
     /**
@@ -366,11 +400,21 @@ export class TripReportMapBlock extends TripReportBlock {
         color?: TripReportLineColor,
         style?: TripReportMarkerStyle,
     ): TripReportMapBlock {
+        return this.withMarkerAdded(position, color, style).block;
+    }
+
+    /** Like {@link withNewMarker}, but also returns the marker so the caller knows its id. */
+    withMarkerAdded(
+        position: TripReportWaypoint,
+        color?: TripReportLineColor,
+        style?: TripReportMarkerStyle,
+    ): { block: TripReportMapBlock; marker: TripReportMarker } {
         const marker = TripReportMarker.create(`Marker ${this.nextMarkerNumber}`, position, color, style);
-        return this.copy({
+        const block = this.copy({
             markers: [...this.markers, marker],
             nextMarkerNumber: this.nextMarkerNumber + 1,
         }).withUndoPushed(new AddMarkerUndoChange(marker.id));
+        return { block, marker };
     }
 
     withMarkerUpdated(
@@ -412,6 +456,17 @@ export class TripReportMapBlock extends TripReportBlock {
             features: this.features.filter((feature) => legendIdOf(feature) !== legendId),
             legend,
         });
+    }
+
+    /** The entry {@link undoChange} would apply next, or undefined when the stack is empty. */
+    get topUndoChange(): MapBlockUndoChange | undefined {
+        return this.undoStack[this.undoStack.length - 1];
+    }
+
+    /** Replaces the latest undo entry without pushing. No-op when the stack is empty. */
+    withTopUndoReplaced(change: MapBlockUndoChange): TripReportMapBlock {
+        if (this.undoStack.length === 0) return this;
+        return this.copy({ undoStack: [...this.undoStack.slice(0, -1), change] });
     }
 
     /**

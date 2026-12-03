@@ -80,7 +80,7 @@ export function waypointOffsetToward(
 }
 
 /** Great-circle distance in meters between two waypoints. */
-function distanceMetersBetween(a: TripReportWaypoint, b: TripReportWaypoint): number {
+export function distanceMetersBetween(a: TripReportWaypoint, b: TripReportWaypoint): number {
     const toRad = Math.PI / 180;
     const lat1 = a[1] * toRad;
     const lat2 = b[1] * toRad;

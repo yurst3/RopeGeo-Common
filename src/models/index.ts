@@ -281,6 +281,7 @@ export {
     DEFAULT_TRIP_REPORT_TITLE,
     TRIP_REPORT_SCHEMA_VERSION,
     TripReport,
+    type MediaLocationOptions,
     type TripReportJson,
     type TripReportLimits,
     type TripReportPage,
@@ -295,6 +296,7 @@ export { TRIP_REPORT_BLOCK_TYPES, TripReportBlockType } from './tripReport/block
 export {
     TripReportMapBlock,
     type ImportMapFileOptions,
+    type TripReportLinkableFeature,
     type TripReportMapBlockJson,
 } from './tripReport/blocks/map/tripReportMapBlock';
 export {
@@ -351,6 +353,12 @@ export {
     SplitSegmentUndoChange,
     type SplitSegmentUndoChangeJson,
 } from './tripReport/blocks/map/undo/splitSegmentUndoChange';
+export {
+    TripReportFeatureRef,
+    parseTripReportLinkTarget,
+    type TripReportFeatureRefJson,
+    type TripReportLinkTarget,
+} from './tripReport/tripReportFeatureRef';
 export { addDays, TripReportDates, type TripReportDatesJson } from './tripReport/tripReportDates';
 export { TripReportDraft, type TripReportDraftJson } from './tripReport/tripReportDraft';
 export {

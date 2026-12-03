@@ -1,4 +1,5 @@
 import type { TripReportMapBlock } from '../tripReportMapBlock';
+import type { TripReportLinkTarget } from '../../../tripReportFeatureRef';
 import {
     TripReportLineSegment,
     type TripReportLineSegmentJson,
@@ -9,6 +10,8 @@ export type RemoveSegmentUndoChangeJson = {
     type: 'removeSegment';
     segment: TripReportLineSegmentJson;
     index: number;
+    /** Text blocks and media items that were linked to the segment when it was removed. */
+    links?: TripReportLinkTarget[];
 };
 
 /** Undoes {@link TripReportMapBlock.withSegmentRemoved} by re-inserting the segment. */
@@ -16,11 +19,21 @@ export class RemoveSegmentUndoChange extends MapBlockUndoChange {
     readonly type = 'removeSegment' as const;
     readonly segment: TripReportLineSegmentJson;
     readonly index: number;
+    readonly links: readonly TripReportLinkTarget[];
 
-    constructor(segment: TripReportLineSegmentJson, index: number) {
+    constructor(
+        segment: TripReportLineSegmentJson,
+        index: number,
+        links: readonly TripReportLinkTarget[] = [],
+    ) {
         super();
         this.segment = segment;
         this.index = index;
+        this.links = links;
+    }
+
+    withLinks(targets: readonly TripReportLinkTarget[]): RemoveSegmentUndoChange {
+        return new RemoveSegmentUndoChange(this.segment, this.index, targets);
     }
 
     apply(block: TripReportMapBlock): TripReportMapBlock {
@@ -31,7 +44,9 @@ export class RemoveSegmentUndoChange extends MapBlockUndoChange {
     }
 
     toJSON(): RemoveSegmentUndoChangeJson {
-        return { type: this.type, segment: this.segment, index: this.index };
+        const json: RemoveSegmentUndoChangeJson = { type: this.type, segment: this.segment, index: this.index };
+        if (this.links.length > 0) json.links = this.links.map((target) => ({ ...target }));
+        return json;
     }
 
     static fromResult(result: unknown): RemoveSegmentUndoChange {
@@ -45,6 +60,7 @@ export class RemoveSegmentUndoChange extends MapBlockUndoChange {
         return new RemoveSegmentUndoChange(
             segmentJson,
             MapBlockUndoChange.assertNonNegativeInteger(r.index, 'RemoveSegmentUndoChange.index'),
+            MapBlockUndoChange.parseLinkTargets(r.links),
         );
     }
 }

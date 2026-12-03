@@ -6,8 +6,19 @@ import { UserAvatar, type UserAvatarFields, type UserAvatarJson } from './userAv
 import './blocks/registerTripReportBlockParsers';
 import { TripReportBlock, type TripReportBlockJson } from './blocks/tripReportBlock';
 import { TripReportBlockType } from './blocks/tripReportBlockType';
+import { TripReportMapBlock, type TripReportLinkableFeature } from './blocks/map/tripReportMapBlock';
+import { RemoveMarkerUndoChange } from './blocks/map/undo/removeMarkerUndoChange';
+import { RemoveSegmentUndoChange } from './blocks/map/undo/removeSegmentUndoChange';
 import { TripReportMediaBlock } from './blocks/media/tripReportMediaBlock';
 import { TripReportMediaItem, TripReportMediaKind } from './blocks/media/tripReportMediaItem';
+import { TripReportTextBlock } from './blocks/text/tripReportTextBlock';
+import { TripReportFeatureRef, type TripReportLinkTarget } from './tripReportFeatureRef';
+import {
+    distanceMetersBetween,
+    type TripReportLineColor,
+    type TripReportWaypoint,
+} from './tripReportLineSegment';
+import { TripReportMarkerStyle } from './tripReportMarker';
 import { TripReportDates, type TripReportDatesJson } from './tripReportDates';
 
 /** Saved pages may be offline previews, so a linked page can be either kind. */
@@ -29,7 +40,7 @@ export type TripReportLimits = {
 };
 
 /** Bump when the stored JSON shape changes in a way {@link TripReport.fromJSON} must handle. */
-export const TRIP_REPORT_SCHEMA_VERSION = 2;
+export const TRIP_REPORT_SCHEMA_VERSION = 3;
 
 /** Problems that keep a report from being saved until they're fixed. */
 export type TripReportValidationError = 'emptyTitle';
@@ -110,6 +121,105 @@ function countMedia(blocks: readonly TripReportBlock[]): { images: number; video
     return { images, videos };
 }
 
+/** Segment, marker, and imported feature ids on a map block. */
+function featureIdsOf(block: TripReportMapBlock): Set<string> {
+    return new Set([
+        ...block.segments.map((segment) => segment.id),
+        ...block.markers.map((marker) => marker.id),
+        ...Object.keys(block.legend),
+    ]);
+}
+
+/** Whether `ref` points at a segment or marker that exists in `blocks`. */
+function resolvesIn(ref: TripReportFeatureRef, blocks: readonly TripReportBlock[]): boolean {
+    const target = blocks.find((block) => block.id === ref.mapBlockId);
+    return target instanceof TripReportMapBlock && target.hasFeature(ref.featureId);
+}
+
+/**
+ * `blocks` without every link `shouldDrop` accepts. Returns the same array when nothing was
+ * dropped.
+ */
+function dropLinks(
+    blocks: TripReportBlock[],
+    shouldDrop: (ref: TripReportFeatureRef) => boolean,
+): TripReportBlock[] {
+    let changed = false;
+    const next = blocks.map((block) => {
+        if (block instanceof TripReportTextBlock) {
+            if (block.linkedFeature != null && shouldDrop(block.linkedFeature)) {
+                changed = true;
+                return block.withLinkedFeature(undefined);
+            }
+            return block;
+        }
+        if (block instanceof TripReportMediaBlock) {
+            let updated = block;
+            for (const item of block.items) {
+                if (item.linkedFeature != null && shouldDrop(item.linkedFeature)) {
+                    updated = updated.withItemLinkedFeature(item.id, undefined);
+                }
+            }
+            if (updated !== block) changed = true;
+            return updated;
+        }
+        return block;
+    });
+    return changed ? next : blocks;
+}
+
+/**
+ * A text or media block with links to missing features, and an auto-link map that is not a map
+ * block, removed. Other blocks are returned as they are.
+ */
+function withoutDanglingLinks(block: TripReportBlock, blocks: readonly TripReportBlock[]): TripReportBlock {
+    const isDangling = (ref: TripReportFeatureRef) => !resolvesIn(ref, blocks);
+    if (block instanceof TripReportTextBlock) {
+        return block.linkedFeature != null && isDangling(block.linkedFeature)
+            ? block.withLinkedFeature(undefined)
+            : block;
+    }
+    if (block instanceof TripReportMediaBlock) {
+        let updated = block;
+        for (const item of block.items) {
+            if (item.linkedFeature != null && isDangling(item.linkedFeature)) {
+                updated = updated.withItemLinkedFeature(item.id, undefined);
+            }
+        }
+        const target = updated.autoLinkMapBlockId;
+        if (
+            target !== undefined &&
+            !blocks.some((entry) => entry.id === target && entry instanceof TripReportMapBlock)
+        ) {
+            updated = updated.withAutoLinkMapBlockId(undefined);
+        }
+        return updated;
+    }
+    return block;
+}
+
+export type MediaLocationOptions = {
+    /**
+     * Located media within this many meters of a marker from the same media block (or one made
+     * earlier in the same batch) shares that marker instead of getting a new one. Zero or less
+     * gives every located item its own marker. Owned by the app.
+     */
+    clusterRadiusMeters: number;
+    markerColor?: TripReportLineColor;
+    /** Defaults to the camera icon. */
+    markerStyle?: TripReportMarkerStyle;
+};
+
+function isValidLocation(location: TripReportWaypoint | null | undefined): location is TripReportWaypoint {
+    return (
+        location != null &&
+        Number.isFinite(location[0]) &&
+        Number.isFinite(location[1]) &&
+        Math.abs(location[0]) <= 180 &&
+        Math.abs(location[1]) <= 90
+    );
+}
+
 /**
  * A trip report being written. Every `with…` method returns a new report, so it can be held
  * directly in React state.
@@ -134,6 +244,7 @@ export class TripReport {
     readonly maxMapBlocks: number;
     readonly maxImages: number;
     readonly maxVideos: number;
+    private cachedFeatureLinkTargets?: ReadonlyMap<string, readonly TripReportLinkTarget[]>;
 
     constructor(
         id: string,
@@ -283,23 +394,72 @@ export class TripReport {
         if (block.blockType === TripReportBlockType.Map && !this.canAddMapBlock) {
             return this;
         }
-        const next = block instanceof TripReportMediaBlock ? this.fitMediaItems(undefined, block) : block;
+        const fitted = block instanceof TripReportMediaBlock ? this.fitMediaItems(undefined, block) : block;
+        const next = withoutDanglingLinks(fitted, this.blocks);
         return this.copy({ blocks: [...this.blocks, next] });
     }
 
+    /**
+     * Replaces the block with `blockId` by `update(block)`. Links never point at a missing
+     * feature afterwards: when a map block loses a segment, marker, or imported feature, every
+     * link to it is removed in the same update (the undo entry for a removed marker or segment
+     * remembers them so {@link withMapBlockUndone} can restore them), and a text or media block
+     * that is updated to link to a missing feature loses that link.
+     */
     withBlockUpdated(
         blockId: string,
         update: (block: TripReportBlock) => TripReportBlock,
     ): TripReport {
-        return this.copy({
-            blocks: this.blocks.map((block) => {
-                if (block.id !== blockId) return block;
-                const next = update(block);
-                if (!(next instanceof TripReportMediaBlock)) return next;
+        let removedFeatureIds: Set<string> | undefined;
+        const blocks = this.blocks.map((block) => {
+            if (block.id !== blockId) return block;
+            const next = update(block);
+            if (next instanceof TripReportMediaBlock) {
                 const previous = block instanceof TripReportMediaBlock ? block : undefined;
-                return this.fitMediaItems(previous, next);
-            }),
+                return withoutDanglingLinks(this.fitMediaItems(previous, next), this.blocks);
+            }
+            if (next instanceof TripReportTextBlock) return withoutDanglingLinks(next, this.blocks);
+            if (next instanceof TripReportMapBlock && block instanceof TripReportMapBlock) {
+                const after = featureIdsOf(next);
+                const removed = [...featureIdsOf(block)].filter((id) => !after.has(id));
+                if (removed.length === 0) return next;
+                removedFeatureIds = new Set(removed);
+                return this.withUndoLinksCaptured(block, next, removedFeatureIds);
+            }
+            return next;
         });
+        const ids = removedFeatureIds;
+        return this.copy({
+            blocks:
+                ids === undefined
+                    ? blocks
+                    : dropLinks(blocks, (ref) => ref.mapBlockId === blockId && ids.has(ref.featureId)),
+        });
+    }
+
+    /**
+     * When `next`'s newest undo entry removes a marker or segment that links point at, stores
+     * those link targets on the entry.
+     */
+    private withUndoLinksCaptured(
+        previous: TripReportMapBlock,
+        next: TripReportMapBlock,
+        removedFeatureIds: ReadonlySet<string>,
+    ): TripReportMapBlock {
+        const top = next.topUndoChange;
+        if (top === previous.topUndoChange) return next;
+        let featureId: string | undefined;
+        let withLinks: ((targets: readonly TripReportLinkTarget[]) => RemoveMarkerUndoChange | RemoveSegmentUndoChange) | undefined;
+        if (top instanceof RemoveMarkerUndoChange) {
+            featureId = top.marker.id;
+            withLinks = (targets) => top.withLinks(targets);
+        } else if (top instanceof RemoveSegmentUndoChange) {
+            featureId = top.segment.id;
+            withLinks = (targets) => top.withLinks(targets);
+        }
+        if (featureId === undefined || withLinks === undefined || !removedFeatureIds.has(featureId)) return next;
+        const targets = this.featureLinkTargetsFor(new TripReportFeatureRef(next.id, featureId));
+        return targets.length === 0 ? next : next.withTopUndoReplaced(withLinks(targets));
     }
 
     /**
@@ -371,8 +531,203 @@ export class TripReport {
         return next.withItems(kept);
     }
 
+    /**
+     * Removes the block. Removing a map block also removes every link to its features and clears
+     * (and turns off) any media block's auto-link to it.
+     */
     withBlockRemoved(blockId: string): TripReport {
-        return this.copy({ blocks: this.blocks.filter((block) => block.id !== blockId) });
+        const removed = this.blocks.find((block) => block.id === blockId);
+        const remaining = this.blocks.filter((block) => block.id !== blockId);
+        if (!(removed instanceof TripReportMapBlock)) return this.copy({ blocks: remaining });
+        const unlinked = dropLinks(remaining, (ref) => ref.mapBlockId === blockId).map((block) =>
+            block instanceof TripReportMediaBlock && block.autoLinkMapBlockId === blockId
+                ? block.withAutoLinkMapBlockId(undefined)
+                : block,
+        );
+        return this.copy({ blocks: unlinked });
+    }
+
+    /** Map blocks in display order. The Nth is the "Map N" shown when choosing a map. */
+    get mapBlocks(): TripReportMapBlock[] {
+        return this.blocks.filter((block): block is TripReportMapBlock => block instanceof TripReportMapBlock);
+    }
+
+    get hasMapBlocks(): boolean {
+        return this.blocks.some((block) => block instanceof TripReportMapBlock);
+    }
+
+    /** Whether any map block has a segment or marker to link to. */
+    get hasLinkableFeatures(): boolean {
+        return this.mapBlocks.some((block) => block.hasLinkableFeatures);
+    }
+
+    /**
+     * Every text block and media item linked to a feature, keyed by {@link TripReportFeatureRef.key}.
+     * Built once per report from the links stored on the blocks.
+     */
+    get featureLinkTargets(): ReadonlyMap<string, readonly TripReportLinkTarget[]> {
+        if (this.cachedFeatureLinkTargets !== undefined) return this.cachedFeatureLinkTargets;
+        const index = new Map<string, TripReportLinkTarget[]>();
+        const add = (ref: TripReportFeatureRef, target: TripReportLinkTarget) => {
+            const existing = index.get(ref.key);
+            if (existing === undefined) index.set(ref.key, [target]);
+            else existing.push(target);
+        };
+        for (const block of this.blocks) {
+            if (block instanceof TripReportTextBlock) {
+                if (block.linkedFeature != null) add(block.linkedFeature, { kind: 'text', blockId: block.id });
+            } else if (block instanceof TripReportMediaBlock) {
+                for (const item of block.items) {
+                    if (item.linkedFeature != null) {
+                        add(item.linkedFeature, { kind: 'media', blockId: block.id, itemId: item.id });
+                    }
+                }
+            }
+        }
+        this.cachedFeatureLinkTargets = index;
+        return index;
+    }
+
+    /** The text blocks and media items linked to `ref`, in block order. */
+    featureLinkTargetsFor(ref: TripReportFeatureRef): readonly TripReportLinkTarget[] {
+        return this.featureLinkTargets.get(ref.key) ?? [];
+    }
+
+    /** The map block and feature `ref` points at, or undefined when it no longer exists. */
+    resolveFeature(
+        ref: TripReportFeatureRef,
+    ): { mapBlock: TripReportMapBlock; feature: TripReportLinkableFeature } | undefined {
+        const mapBlock = this.blocks.find((block) => block.id === ref.mapBlockId);
+        if (!(mapBlock instanceof TripReportMapBlock)) return undefined;
+        const feature = mapBlock.findFeature(ref.featureId);
+        return feature === undefined ? undefined : { mapBlock, feature };
+    }
+
+    /**
+     * Undoes the map block's latest edit. Undoing the removal of a marker or segment also
+     * re-links the text blocks and media items that were linked to it, except any that no longer
+     * exist or have since been linked to something else. Undoing an add, import, or split removes
+     * features for good, and their links with them.
+     */
+    withMapBlockUndone(mapBlockId: string): TripReport {
+        const mapBlock = this.blocks.find((block) => block.id === mapBlockId);
+        if (!(mapBlock instanceof TripReportMapBlock) || mapBlock.undoStack.length === 0) return this;
+        const top = mapBlock.topUndoChange;
+        let featureId: string | undefined;
+        let targets: readonly TripReportLinkTarget[] = [];
+        if (top instanceof RemoveMarkerUndoChange) {
+            featureId = top.marker.id;
+            targets = top.links;
+        } else if (top instanceof RemoveSegmentUndoChange) {
+            featureId = top.segment.id;
+            targets = top.links;
+        }
+        const undone = this.withBlockUpdated(mapBlockId, (block) => (block as TripReportMapBlock).undoChange());
+        if (featureId === undefined || targets.length === 0) return undone;
+        const restored = undone.blocks.find((block) => block.id === mapBlockId);
+        if (!(restored instanceof TripReportMapBlock) || !restored.hasFeature(featureId)) return undone;
+        const ref = new TripReportFeatureRef(mapBlockId, featureId);
+        let report = undone;
+        for (const target of targets) {
+            const holder = report.blocks.find((block) => block.id === target.blockId);
+            if (target.kind === 'text') {
+                if (holder instanceof TripReportTextBlock && holder.linkedFeature == null) {
+                    report = report.withBlockUpdated(holder.id, (block) =>
+                        (block as TripReportTextBlock).withLinkedFeature(ref),
+                    );
+                }
+            } else if (holder instanceof TripReportMediaBlock) {
+                const item = holder.items.find((entry) => entry.id === target.itemId);
+                if (item != null && item.linkedFeature == null) {
+                    report = report.withBlockUpdated(holder.id, (block) =>
+                        (block as TripReportMediaBlock).withItemLinkedFeature(item.id, ref),
+                    );
+                }
+            }
+        }
+        return report;
+    }
+
+    /**
+     * Adds `items` to a media block like {@link withBlockUpdated} would (so the image and video
+     * caps apply), and, when the block's auto-link is on and its map still exists, links each
+     * kept item that has a location to a marker on that map. `locations[i]` is the capture
+     * position of `items[i]` (`null` or missing when unknown). An item reuses a marker when one
+     * from the same media block, or created earlier in this batch, is within
+     * {@link MediaLocationOptions.clusterRadiusMeters}; otherwise a new marker is made. Items that
+     * already have a link are left alone. Without an active auto-link the items are added with no
+     * markers.
+     */
+    withMediaItemsAddedWithLocations(
+        mediaBlockId: string,
+        items: readonly TripReportMediaItem[],
+        locations: ReadonlyArray<TripReportWaypoint | null | undefined>,
+        options: MediaLocationOptions,
+    ): TripReport {
+        const added = this.withBlockUpdated(mediaBlockId, (block) =>
+            block instanceof TripReportMediaBlock ? block.withItemsAdded([...items]) : block,
+        );
+        const mediaBlock = added.blocks.find((block) => block.id === mediaBlockId);
+        if (!(mediaBlock instanceof TripReportMediaBlock) || !mediaBlock.autoLinkEnabled) return added;
+        const mapBlockId = mediaBlock.autoLinkMapBlockId;
+        const target = added.blocks.find((block) => block.id === mapBlockId);
+        if (mapBlockId === undefined || !(target instanceof TripReportMapBlock)) return added;
+        let mapBlock: TripReportMapBlock = target;
+
+        const keptIds = new Set(mediaBlock.items.map((item) => item.id));
+        const newIds = new Set(items.map((item) => item.id));
+        const radius = options.clusterRadiusMeters;
+
+        // Markers this block's media already shares, then the ones made in this batch.
+        const candidates: Array<{ id: string; position: TripReportWaypoint }> = [];
+        const seenCandidates = new Set<string>();
+        for (const item of mediaBlock.items) {
+            const ref = item.linkedFeature;
+            if (newIds.has(item.id) || ref == null || ref.mapBlockId !== mapBlockId) continue;
+            const marker = mapBlock.markers.find((entry) => entry.id === ref.featureId);
+            if (marker != null && !seenCandidates.has(marker.id)) {
+                seenCandidates.add(marker.id);
+                candidates.push({ id: marker.id, position: marker.position });
+            }
+        }
+
+        const links = new Map<string, TripReportFeatureRef>();
+        items.forEach((item, index) => {
+            const location = locations[index];
+            if (!keptIds.has(item.id) || item.linkedFeature != null || !isValidLocation(location)) return;
+            let match: { id: string; position: TripReportWaypoint } | undefined;
+            let matchDistance = Infinity;
+            if (radius > 0) {
+                for (const candidate of candidates) {
+                    const distance = distanceMetersBetween(candidate.position, location);
+                    if (distance <= radius && distance < matchDistance) {
+                        match = candidate;
+                        matchDistance = distance;
+                    }
+                }
+            }
+            if (match === undefined) {
+                const result = mapBlock.withMarkerAdded(
+                    location,
+                    options.markerColor,
+                    options.markerStyle ?? TripReportMarkerStyle.Camera,
+                );
+                mapBlock = result.block;
+                match = { id: result.marker.id, position: result.marker.position };
+                candidates.push(match);
+            }
+            links.set(item.id, new TripReportFeatureRef(mapBlockId, match.id));
+        });
+        if (links.size === 0) return added;
+
+        const finalMap = mapBlock;
+        return added
+            .withBlockUpdated(mapBlockId, () => finalMap)
+            .withBlockUpdated(mediaBlockId, (block) => {
+                let updated = block as TripReportMediaBlock;
+                for (const [itemId, ref] of links) updated = updated.withItemLinkedFeature(itemId, ref);
+                return updated;
+            });
     }
 
     toJSON(): TripReportJson {
@@ -392,7 +747,8 @@ export class TripReport {
 
     /**
      * Rebuilds a stored report. Malformed pages, blocks, or avatars are dropped so one bad entry
-     * doesn't lose the rest of the draft; a missing id or dates throws.
+     * doesn't lose the rest of the draft; a missing id or dates throws. Links to features that
+     * no longer exist, and auto-link maps that are not map blocks, are dropped.
      */
     static fromJSON(json: TripReportJson, limits: TripReportLimits): TripReport {
         if (typeof json.id !== 'string' || json.id.length === 0) {
@@ -400,13 +756,14 @@ export class TripReport {
         }
         const createdAt = new Date(json.createdAt);
         const legacy = json as TripReportJson & { bannerImage?: unknown };
+        const parsedBlocks = parseEach(json.blocks, (block) => TripReportBlock.fromResult(block));
         return new TripReport(
             json.id,
             Number.isNaN(createdAt.getTime()) ? new Date() : createdAt,
             typeof json.title === 'string' ? json.title : DEFAULT_TRIP_REPORT_TITLE,
             TripReportDates.fromJSON(json.dates),
             parseEach(json.relevantPages, (page) => PagePreview.fromResult(page) as TripReportPage),
-            parseEach(json.blocks, (block) => TripReportBlock.fromResult(block)),
+            parsedBlocks.map((block) => withoutDanglingLinks(block, parsedBlocks)),
             parseEach(json.userAvatar, UserAvatar.fromJSON),
             parseOptionalBannerAssetId(json.bannerAssetId) ??
                 parseOptionalBannerAssetId(legacy.bannerImage),

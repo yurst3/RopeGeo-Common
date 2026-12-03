@@ -1,4 +1,5 @@
 import { createUuidV4 } from '../../createUuidV4';
+import { TripReportFeatureRef, type TripReportFeatureRefJson } from '../../tripReportFeatureRef';
 
 export enum TripReportMediaKind {
     Image = 'image',
@@ -12,12 +13,15 @@ export type TripReportMediaItemJson = {
     assetId: string;
     kind: TripReportMediaKind;
     caption: string;
+    /** The map feature this media was taken at or refers to. Absent when unlinked. */
+    linkedFeature?: TripReportFeatureRefJson;
 };
 
 export type TripReportMediaItemFields = {
     assetId: string;
     kind: TripReportMediaKind;
     caption?: string;
+    linkedFeature?: TripReportFeatureRef;
 };
 
 /**
@@ -30,12 +34,20 @@ export class TripReportMediaItem {
     readonly assetId: string;
     readonly kind: TripReportMediaKind;
     readonly caption: string;
+    readonly linkedFeature?: TripReportFeatureRef;
 
-    constructor(id: string, assetId: string, kind: TripReportMediaKind, caption = '') {
+    constructor(
+        id: string,
+        assetId: string,
+        kind: TripReportMediaKind,
+        caption = '',
+        linkedFeature?: TripReportFeatureRef,
+    ) {
         this.id = assertNonEmptyString(id, 'TripReportMediaItem.id');
         this.assetId = assertNonEmptyString(assetId, 'TripReportMediaItem.assetId');
         this.kind = assertMediaKind(kind, 'TripReportMediaItem.kind');
         this.caption = caption;
+        this.linkedFeature = linkedFeature;
     }
 
     static create(fields: TripReportMediaItemFields): TripReportMediaItem {
@@ -44,25 +56,38 @@ export class TripReportMediaItem {
             fields.assetId,
             fields.kind,
             fields.caption ?? '',
+            fields.linkedFeature,
         );
     }
 
     withCaption(caption: string): TripReportMediaItem {
-        return new TripReportMediaItem(this.id, this.assetId, this.kind, caption);
+        return new TripReportMediaItem(this.id, this.assetId, this.kind, caption, this.linkedFeature);
     }
 
-    /** Replaces the library reference while keeping this item's id (and caption unless overridden). */
+    /** Links this item to `ref`, replacing any existing link. `undefined` removes the link. */
+    withLinkedFeature(ref: TripReportFeatureRef | undefined): TripReportMediaItem {
+        if (ref === undefined && this.linkedFeature === undefined) return this;
+        if (ref != null && ref.equals(this.linkedFeature)) return this;
+        return new TripReportMediaItem(this.id, this.assetId, this.kind, this.caption, ref);
+    }
+
+    /**
+     * Replaces the library reference while keeping this item's id, link, and caption (unless
+     * overridden).
+     */
     withAsset(assetId: string, kind: TripReportMediaKind, caption = this.caption): TripReportMediaItem {
-        return new TripReportMediaItem(this.id, assetId, kind, caption);
+        return new TripReportMediaItem(this.id, assetId, kind, caption, this.linkedFeature);
     }
 
     toJSON(): TripReportMediaItemJson {
-        return {
+        const json: TripReportMediaItemJson = {
             id: this.id,
             assetId: this.assetId,
             kind: this.kind,
             caption: this.caption,
         };
+        if (this.linkedFeature != null) json.linkedFeature = this.linkedFeature.toJSON();
+        return json;
     }
 
     static fromJSON(json: TripReportMediaItemJson): TripReportMediaItem {
@@ -75,6 +100,7 @@ export class TripReportMediaItem {
             assertNonEmptyString(r.assetId, 'TripReportMediaItem.assetId'),
             assertMediaKind(r.kind, 'TripReportMediaItem.kind'),
             parseOptionalString(r.caption, 'TripReportMediaItem.caption'),
+            TripReportFeatureRef.parseOptional(r.linkedFeature),
         );
     }
 }
