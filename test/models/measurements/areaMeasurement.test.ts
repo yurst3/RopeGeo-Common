@@ -16,59 +16,73 @@ describe('AreaMeasurement', () => {
             expect(new AreaMeasurement(8.2, SQUARE_KILOMETERS).toString()).toBe('8.2km²');
         });
 
+        it('rounds to 2 decimal places and drops trailing zeros', () => {
+            expect(new AreaMeasurement(1.234, SQUARE_METERS).toString()).toBe('1.23m²');
+            expect(new AreaMeasurement(1.2, SQUARE_METERS).toString()).toBe('1.2m²');
+            expect(new AreaMeasurement(1.995, SQUARE_FEET).toString()).toBe('2ft²');
+            expect(new AreaMeasurement(2_660_000, SQUARE_FEET).toString()).toBe('2660000ft²');
+        });
+
         it('omits the unit when showUnitName is false', () => {
             expect(new AreaMeasurement(200, SQUARE_FEET).toString(false)).toBe('200');
         });
     });
 
     describe('toMeasurementSystem', () => {
-        it('auto-tiers Metric to m² below 1 km² and km² at or above', () => {
-            const small = new AreaMeasurement(500_000, SQUARE_METERS).toMeasurementSystem('Metric');
+        it('auto-tiers Metric to km² when m² has 7 digits (>= 1_000_000)', () => {
+            const small = new AreaMeasurement(999_999, SQUARE_METERS).toMeasurementSystem('Metric');
             expect(small.unit).toEqual(SQUARE_METERS);
-            expect(small.value).toBe(500_000);
+            expect(small.value).toBe(999_999);
 
             const large = new AreaMeasurement(1_000_000, SQUARE_METERS).toMeasurementSystem('Metric');
             expect(large.unit).toEqual(SQUARE_KILOMETERS);
-            expect(large.value).toBeCloseTo(1, 10);
+            expect(large.value).toBe(1);
         });
 
-        it('auto-tiers Imperial to ft² below 1 mi² and mi² at or above', () => {
-            const oneMileSqMeters = 2_589_988.110336;
-            const small = new AreaMeasurement(oneMileSqMeters * 0.5, SQUARE_METERS).toMeasurementSystem(
+        it('auto-tiers Imperial to mi² when ft² has 7 digits (>= 1_000_000)', () => {
+            // 500_000 ft² stays in square feet.
+            const smallFt = 500_000;
+            const smallMeters = smallFt * 0.09290304;
+            const small = new AreaMeasurement(smallMeters, SQUARE_METERS).toMeasurementSystem(
                 'Imperial',
             );
             expect(small.unit).toEqual(SQUARE_FEET);
-            expect(small.value).toBeCloseTo((oneMileSqMeters * 0.5) / 0.09290304, 3);
+            expect(small.value).toBe(smallFt);
 
-            const large = new AreaMeasurement(oneMileSqMeters, SQUARE_METERS).toMeasurementSystem(
+            // 1_000_000 ft² switches to square miles.
+            const largeFt = 1_000_000;
+            const largeMeters = largeFt * 0.09290304;
+            const large = new AreaMeasurement(largeMeters, SQUARE_METERS).toMeasurementSystem(
                 'Imperial',
             );
             expect(large.unit).toEqual(SQUARE_MILES);
-            expect(large.value).toBeCloseTo(1, 10);
+            expect(large.value).toBeCloseTo(largeFt / (5280 * 5280), 2);
+            expect(large.toString()).toMatch(/mi²$/);
+            expect(large.toString()).not.toMatch(/e\+/);
+        });
+
+        it('rounds converted values to 2 decimal places', () => {
+            const feet = new AreaMeasurement(1, SQUARE_METERS).toMeasurementSystem(
+                'Imperial',
+                'squareFeet',
+            );
+            expect(feet.value).toBe(10.76);
+            expect(feet.toString()).toBe('10.76ft²');
         });
 
         it('honors a unitName override', () => {
-            const km = new AreaMeasurement(2_000_000, SQUARE_METERS).toMeasurementSystem(
+            const meters = new AreaMeasurement(2_000_000, SQUARE_METERS).toMeasurementSystem(
                 'Metric',
                 'squareMeters',
             );
-            expect(km.unit).toEqual(SQUARE_METERS);
-            expect(km.value).toBe(2_000_000);
+            expect(meters.unit).toEqual(SQUARE_METERS);
+            expect(meters.value).toBe(2_000_000);
         });
 
         it('throws on a unitName that does not belong to the target system', () => {
             expect(() =>
                 new AreaMeasurement(1, SQUARE_METERS).toMeasurementSystem('Metric', 'squareFeet'),
             ).toThrow(/not a valid Metric unit/);
-        });
-
-        it('converts between systems with an explicit unit', () => {
-            const feet = new AreaMeasurement(1, SQUARE_METERS).toMeasurementSystem(
-                'Imperial',
-                'squareFeet',
-            );
-            expect(feet.unit).toEqual(SQUARE_FEET);
-            expect(feet.value).toBeCloseTo(1 / 0.09290304, 5);
         });
     });
 

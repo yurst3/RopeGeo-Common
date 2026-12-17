@@ -42,6 +42,12 @@ const SQUARE_METERS_PER_UNIT: Record<StandardAreaName, number> = {
 const IMPERIAL_NAMES: readonly StandardAreaName[] = ['squareFeet', 'squareMiles'];
 const METRIC_NAMES: readonly StandardAreaName[] = ['squareMeters', 'squareKilometers'];
 
+/**
+ * Switch from the small unit (m² / ft²) to the large unit (km² / mi²) once the small-unit
+ * magnitude reaches 7 digits.
+ */
+const LARGE_UNIT_THRESHOLD = 1_000_000;
+
 /** An area with an explicit unit, convertible between Imperial and Metric (no Freedom units). */
 export class AreaMeasurement extends Measurement {
     readonly measurementType = 'area' as const;
@@ -52,8 +58,9 @@ export class AreaMeasurement extends Measurement {
     }
 
     /**
-     * Converts to the given system. With no `unitName`, picks the auto tier:
-     * Metric uses km² when ≥ 1 km² else m²; Imperial uses mi² when ≥ 1 mi² else ft².
+     * Converts to the given system. With no `unitName`, picks the auto tier: uses km² / mi² when
+     * the value in m² / ft² is ≥ {@link LARGE_UNIT_THRESHOLD} (7 digits), otherwise m² / ft².
+     * The converted value is rounded to 2 decimal places.
      */
     toMeasurementSystem(system: AreaMeasurementSystem, unitName?: string): AreaMeasurement {
         const squareMeters = this.value * SQUARE_METERS_PER_UNIT[this.unit.name];
@@ -61,7 +68,7 @@ export class AreaMeasurement extends Measurement {
             unitName != null
                 ? assertStandardUnit(system, unitName)
                 : AreaMeasurement.autoTierName(squareMeters, system);
-        const value = squareMeters / SQUARE_METERS_PER_UNIT[targetName];
+        const value = roundToTwoDecimals(squareMeters / SQUARE_METERS_PER_UNIT[targetName]);
         const targetUnit: AreaMeasurementUnit =
             system === 'Imperial'
                 ? { measurementSystem: 'Imperial', name: targetName as 'squareFeet' | 'squareMiles' }
@@ -70,6 +77,18 @@ export class AreaMeasurement extends Measurement {
                       name: targetName as 'squareMeters' | 'squareKilometers',
                   };
         return new AreaMeasurement(value, targetUnit);
+    }
+
+    /**
+     * Area display rounds to 2 decimal places (trailing zeros dropped) instead of the shared
+     * length/time scientific-notation rules, so large ft²/m² values are not shown as `2.66e+6`.
+     */
+    toString(showUnitName = true): string {
+        const formatted = formatAreaValue(this.value);
+        if (!showUnitName) {
+            return formatted;
+        }
+        return `${formatted}${this.abbreviate()}`;
     }
 
     protected abbreviate(): string {
@@ -85,17 +104,18 @@ export class AreaMeasurement extends Measurement {
         }
     }
 
-    /** Metric: km² if ≥ 1 km², else m². Imperial: mi² if ≥ 1 mi², else ft². */
+    /**
+     * Metric: km² when m² ≥ 1_000_000, else m². Imperial: mi² when ft² ≥ 1_000_000, else ft².
+     */
     private static autoTierName(
         squareMeters: number,
         system: AreaMeasurementSystem,
     ): StandardAreaName {
         if (system === 'Metric') {
-            return squareMeters >= SQUARE_METERS_PER_UNIT.squareKilometers
-                ? 'squareKilometers'
-                : 'squareMeters';
+            return squareMeters >= LARGE_UNIT_THRESHOLD ? 'squareKilometers' : 'squareMeters';
         }
-        return squareMeters >= SQUARE_METERS_PER_UNIT.squareMiles ? 'squareMiles' : 'squareFeet';
+        const squareFeet = squareMeters / SQUARE_METERS_PER_UNIT.squareFeet;
+        return squareFeet >= LARGE_UNIT_THRESHOLD ? 'squareMiles' : 'squareFeet';
     }
 
     static fromResult(json: unknown): AreaMeasurement {
@@ -133,6 +153,21 @@ export class AreaMeasurement extends Measurement {
         }
         return AreaMeasurement.fromResult(value);
     }
+}
+
+function roundToTwoDecimals(value: number): number {
+    return Math.round(value * 100) / 100;
+}
+
+/** Rounds to 2 decimal places and drops trailing zeros (`1.20` → `1.2`, `3.00` → `3`). */
+function formatAreaValue(value: number): string {
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+        throw new Error(`formatAreaValue: value must be a finite number, got: ${value}`);
+    }
+    if (value === 0) {
+        return '0';
+    }
+    return String(roundToTwoDecimals(value));
 }
 
 function assertStandardUnit(system: AreaMeasurementSystem, name: string): StandardAreaName {
