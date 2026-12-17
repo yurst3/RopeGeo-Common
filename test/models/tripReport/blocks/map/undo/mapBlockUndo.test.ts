@@ -291,7 +291,7 @@ describe('TripReportMapBlock undo', () => {
                 type: 'importMapFile',
                 segmentIds: ['s1'],
                 markerIds: ['m1'],
-                featureIds: ['f1'],
+                polygonIds: ['f1'],
             },
         ];
         for (const entry of types) {
@@ -299,6 +299,14 @@ describe('TripReportMapBlock undo', () => {
             expect(change.type).toBe(entry.type);
             expect(change.toJSON()).toMatchObject(entry);
         }
+        expect(
+            MapBlockUndoChange.fromResult({
+                type: 'importMapFile',
+                segmentIds: [],
+                markerIds: [],
+                featureIds: ['legacy'],
+            }).toJSON(),
+        ).toMatchObject({ polygonIds: ['legacy'] });
         expect(() => MapBlockUndoChange.fromResult({ type: 'nope' })).toThrow(
             'Unknown MapBlockUndoChange.type',
         );
@@ -330,36 +338,35 @@ describe('TripReportMapBlock undo', () => {
         it('removes only features the import added', () => {
             const prior = TripReportMapBlock.createEmpty(MAX_UNDO).withNewMarker([-110, 38], 'red');
             const priorMarkerId = prior.markers[0]!.id;
-            const imported = prior.withMapFileImported(importedFile());
+            const imported = prior.withMapFileImported(importedFile()).block;
             expect(imported.undoStack[imported.undoStack.length - 1]!.type).toBe('importMapFile');
             expect(imported.segments).toHaveLength(1);
             expect(imported.markers).toHaveLength(2);
-            expect(imported.features).toHaveLength(1);
+            expect(imported.polygons).toHaveLength(1);
 
             const undone = imported.undoChange();
             expect(undone.segments).toHaveLength(0);
             expect(undone.markers.map((m) => m.id)).toEqual([priorMarkerId]);
-            expect(undone.features).toHaveLength(0);
-            expect(undone.legend).toEqual({});
+            expect(undone.polygons).toHaveLength(0);
             expect(undone.hasId(priorMarkerId)).toBe(true);
         });
 
         it('does not record colliding features that were skipped', () => {
-            const once = TripReportMapBlock.createEmpty(MAX_UNDO).withMapFileImported(importedFile());
+            const once = TripReportMapBlock.createEmpty(MAX_UNDO).withMapFileImported(importedFile()).block;
             const segmentIds = once.segments.map((s) => s.id);
             const markerIds = once.markers.map((m) => m.id);
-            const featureIds = Object.keys(once.legend);
+            const polygonIds = once.polygons.map((p) => p.id);
             expect(once.undoStack).toHaveLength(1);
 
-            const twice = once.withMapFileImported(importedFile());
+            const twice = once.withMapFileImported(importedFile()).block;
             expect(twice).toBe(once);
             expect(twice.undoStack).toHaveLength(1);
 
             const undone = twice.undoChange();
             expect(undone.segments).toHaveLength(0);
             expect(undone.markers).toHaveLength(0);
-            expect(undone.features).toHaveLength(0);
-            for (const id of [...segmentIds, ...markerIds, ...featureIds]) {
+            expect(undone.polygons).toHaveLength(0);
+            for (const id of [...segmentIds, ...markerIds, ...polygonIds]) {
                 expect(undone.hasId(id)).toBe(false);
             }
         });
@@ -369,14 +376,106 @@ describe('TripReportMapBlock undo', () => {
                 -110, 38,
             ]);
             const activeId = recording.activeSegment!.id;
-            const imported = recording.withMapFileImported(importedFile());
+            const imported = recording.withMapFileImported(importedFile()).block;
             expect(imported.activeSegment!.id).toBe(activeId);
             expect(imported.segments.length).toBeGreaterThan(1);
 
             const undone = imported.undoChange();
             expect(undone.segments.map((s) => s.id)).toEqual([activeId]);
             expect(undone.markers).toHaveLength(0);
-            expect(undone.features).toHaveLength(0);
+            expect(undone.polygons).toHaveLength(0);
+        });
+
+        it('reports imported ids and records polygon ids on the undo entry', () => {
+            const result = TripReportMapBlock.createEmpty(MAX_UNDO).withMapFileImported(importedFile());
+            expect(result.imported.segmentIds).toHaveLength(1);
+            expect(result.imported.markerIds).toHaveLength(1);
+            expect(result.imported.polygonIds).toEqual(result.block.polygons.map((p) => p.id));
+            expect(result.skipped).toEqual([]);
+            expect(result.block.undoStack[0]!.toJSON()).toMatchObject({
+                type: 'importMapFile',
+                polygonIds: result.imported.polygonIds,
+            });
+        });
+    });
+
+    describe('polygon undo', () => {
+        const TRIANGLE: [number, number][] = [
+            [0, 0],
+            [1, 0],
+            [1, 1],
+        ];
+        const SQUARE: [number, number][] = [
+            [0, 0],
+            [1, 0],
+            [1, 1],
+            [0, 1],
+        ];
+
+        it('pushes add/remove polygon and undoes them', () => {
+            const block = TripReportMapBlock.createEmpty(MAX_UNDO).withNewPolygon(TRIANGLE);
+            expect(block.undoStack[0]!.type).toBe('addPolygon');
+            const polygonId = block.polygons[0]!.id;
+            const undoneAdd = block.undoChange();
+            expect(undoneAdd.polygons).toHaveLength(0);
+            expect(undoneAdd.nextPolygonNumber).toBe(2);
+
+            const removed = block.withPolygonRemoved(polygonId);
+            expect(removed.polygons).toHaveLength(0);
+            expect(removed.undoStack[removed.undoStack.length - 1]!.type).toBe('removePolygon');
+            const restored = removed.undoChange();
+            expect(restored.polygons.map((p) => p.id)).toEqual([polygonId]);
+            expect(restored.polygons[0]!.waypoints).toEqual(TRIANGLE);
+            expect(block.withPolygonRemoved('missing')).toBe(block);
+        });
+
+        it('pushes polygon and polygon waypoint moves and undoes them', () => {
+            const block = TripReportMapBlock.createEmpty(MAX_UNDO).withNewPolygon(SQUARE);
+            const id = block.polygons[0]!.id;
+
+            const moved = block.withPolygonMoved(id, 2, 3);
+            expect(moved.polygons[0]!.waypoints[0]).toEqual([2, 3]);
+            expect(moved.undoStack[moved.undoStack.length - 1]!.type).toBe('movePolygon');
+            expect(moved.undoChange().polygons[0]!.waypoints).toEqual(SQUARE);
+            expect(block.withPolygonMoved(id, 0, 0)).toBe(block);
+
+            const waypointMoved = block.withPolygonWaypointMoved(id, 2, [5, 5]);
+            expect(waypointMoved.polygons[0]!.waypoints[2]).toEqual([5, 5]);
+            expect(waypointMoved.undoStack[waypointMoved.undoStack.length - 1]!.type).toBe(
+                'movePolygonWaypoint',
+            );
+            expect(waypointMoved.undoChange().polygons[0]!.waypoints).toEqual(SQUARE);
+            expect(block.withPolygonWaypointMoved(id, 9, [0, 0])).toBe(block);
+        });
+
+        it('pushes insert/remove polygon waypoint and undoes them', () => {
+            const block = TripReportMapBlock.createEmpty(MAX_UNDO).withNewPolygon(SQUARE);
+            const id = block.polygons[0]!.id;
+
+            const inserted = block.withPolygonWaypointInserted(id, 1, [0.5, -0.1]);
+            expect(inserted.polygons[0]!.waypoints).toHaveLength(5);
+            expect(inserted.undoStack[inserted.undoStack.length - 1]!.type).toBe('addPolygonWaypoint');
+            expect(inserted.undoChange().polygons[0]!.waypoints).toEqual(SQUARE);
+            expect(block.withPolygonWaypointInserted(id, 9, [0, 0])).toBe(block);
+
+            const removed = block.withPolygonWaypointRemoved(id, 1);
+            expect(removed.polygons[0]!.waypoints).toHaveLength(3);
+            expect(removed.undoStack[removed.undoStack.length - 1]!.type).toBe('removePolygonWaypoint');
+            expect(removed.undoChange().polygons[0]!.waypoints).toEqual(SQUARE);
+
+            // At three waypoints removal is a no-op and pushes nothing.
+            const triangle = TripReportMapBlock.createEmpty(MAX_UNDO).withNewPolygon(TRIANGLE);
+            expect(triangle.withPolygonWaypointRemoved(triangle.polygons[0]!.id, 0)).toBe(triangle);
+        });
+
+        it('round-trips the polygon undo stack through JSON', () => {
+            const block = TripReportMapBlock.createEmpty(MAX_UNDO).withNewPolygon(SQUARE);
+            const moved = block.withPolygonMoved(block.polygons[0]!.id, 1, 1);
+            const json = moved.toJSON();
+            expect(json.undoStack!.map((e) => e.type)).toEqual(['addPolygon', 'movePolygon']);
+            const restored = TripReportMapBlock.fromResult(JSON.parse(JSON.stringify(json)));
+            expect(restored.toJSON()).toEqual(json);
+            expect(restored.undoChange().polygons[0]!.waypoints).toEqual(SQUARE);
         });
     });
 });

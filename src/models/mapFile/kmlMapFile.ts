@@ -8,6 +8,7 @@ import { parseXmlDocument } from './util/xmlDocument';
 /** A KML file: placemarks become features, with styles and ExtendedData as properties. */
 export class KMLMapFile extends MapFile {
     readonly format = 'kml' as const;
+    readonly supportsPolygons = true;
     readonly text: string;
 
     constructor(fileName: string, content: MapFileContent) {

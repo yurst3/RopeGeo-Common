@@ -3,6 +3,7 @@ import {
     Bounds,
     LEGEND_ID_PROPERTY,
     PolygonLegendItem,
+    TripReportPolygon,
     TripReportLineSegment,
     TripReportMapBlock,
     TripReportMarker,
@@ -76,19 +77,13 @@ describe('TripReportMapBlock segments', () => {
             expect(() => TripReportMapBlock.fromResult(null)).toThrow('TripReportMapBlock result must be an object');
         });
 
-        it('rejects malformed segments, counter, features, or legend', () => {
+        it('rejects malformed segments, counters, markers, or polygons', () => {
             const base = { blockType: 'map', id: 'map-1' };
             expect(() => TripReportMapBlock.fromResult({ ...base, segments: {} })).toThrow(
                 'TripReportMapBlock.segments must be an array',
             );
             expect(() => TripReportMapBlock.fromResult({ ...base, nextSegmentNumber: 0 })).toThrow(
                 'TripReportMapBlock.nextSegmentNumber must be a positive integer',
-            );
-            expect(() => TripReportMapBlock.fromResult({ ...base, features: 'x' })).toThrow(
-                'TripReportMapBlock.features must be an array',
-            );
-            expect(() => TripReportMapBlock.fromResult({ ...base, legend: [] })).toThrow(
-                'TripReportMapBlock.legend must be an object',
             );
             expect(() => TripReportMapBlock.fromResult({ ...base, markers: {} })).toThrow(
                 'TripReportMapBlock.markers must be an array',
@@ -101,12 +96,11 @@ describe('TripReportMapBlock segments', () => {
             );
         });
 
-        it('treats missing segments, markers, features, and legend as empty', () => {
+        it('treats missing segments, markers, and polygons as empty', () => {
             const block = TripReportMapBlock.fromResult({ blockType: 'map', id: 'map-1' });
             expect(block.segments).toEqual([]);
             expect(block.markers).toEqual([]);
-            expect(block.features).toEqual([]);
-            expect(block.legend).toEqual({});
+            expect(block.polygons).toEqual([]);
             expect(block.nextSegmentNumber).toBe(1);
             expect(block.nextMarkerNumber).toBe(1);
             expect(block.nextPolygonNumber).toBe(1);
@@ -172,8 +166,102 @@ describe('TripReportMapBlock markers', () => {
     });
 });
 
-describe('TripReportMapBlock polygon numbering', () => {
-    const polygon = (legendId: string, name: string) => ({
+describe('TripReportMapBlock polygons', () => {
+    const triangle = (name: string, id = `id-${name}`) =>
+        new TripReportPolygon(id, name, [
+            [0, 0],
+            [1, 0],
+            [1, 1],
+        ]);
+
+    it('starts empty with the counter at 1', () => {
+        const block = TripReportMapBlock.createEmpty(MAX_UNDO);
+        expect(block.polygons).toEqual([]);
+        expect(block.nextPolygonNumber).toBe(1);
+        expect(block.toJSON()).not.toHaveProperty('polygons');
+    });
+
+    it('adds numbered polygons and never reuses numbers after removal', () => {
+        const triangleWaypoints: [number, number][] = [
+            [0, 0],
+            [1, 0],
+            [1, 1],
+        ];
+        const block = TripReportMapBlock.createEmpty(MAX_UNDO)
+            .withNewPolygon(triangleWaypoints)
+            .withNewPolygon(triangleWaypoints, 'red');
+        expect(block.polygons.map((p) => [p.name, p.color])).toEqual([
+            ['Polygon 1', 'black'],
+            ['Polygon 2', 'red'],
+        ]);
+        const removed = block.withPolygonRemoved(block.polygons[0]!.id).withNewPolygon(triangleWaypoints);
+        expect(removed.polygons.map((p) => p.name)).toEqual(['Polygon 2', 'Polygon 3']);
+        expect(removed.hasId(block.polygons[0]!.id)).toBe(false);
+        expect(removed.hasId(block.polygons[1]!.id)).toBe(true);
+    });
+
+    it('round-trips polygons and their counter through JSON', () => {
+        const block = TripReportMapBlock.createEmpty(MAX_UNDO).withNewPolygon([
+            [0, 0],
+            [1, 0],
+            [1, 1],
+        ]);
+        const json = block.toJSON();
+        expect(json.polygons).toHaveLength(1);
+        expect(json.nextPolygonNumber).toBe(2);
+        const restored = TripReportMapBlock.fromResult(JSON.parse(JSON.stringify(json)));
+        expect(restored.polygons).toEqual(block.polygons);
+        expect(restored.toJSON()).toEqual(json);
+    });
+
+    it('keeps its counter through other edits', () => {
+        const json = { ...TripReportMapBlock.createEmpty(MAX_UNDO).toJSON(), nextPolygonNumber: 3 };
+        const block = TripReportMapBlock.fromResult(json)
+            .withNewMarker([0, 0])
+            .withNewSegment();
+        expect(block.nextPolygonNumber).toBe(3);
+    });
+
+    it('continues numbering from polygon names when the counter is missing', () => {
+        const restored = TripReportMapBlock.fromResult({
+            blockType: 'map',
+            id: 'map-1',
+            polygons: [triangle('Polygon 2').toJSON(), triangle('Swimming hole').toJSON()],
+        });
+        expect(restored.nextPolygonNumber).toBe(3);
+    });
+
+    it('migrates legacy features + legend numbering when polygons is absent', () => {
+        const first = legacyPolygon('p1', 'Polygon 2');
+        const second = legacyPolygon('p2', 'Swimming hole');
+        const restored = TripReportMapBlock.fromResult({
+            blockType: 'map',
+            id: 'map-1',
+            features: [first.feature, second.feature],
+            legend: { p1: first.legendItem, p2: second.legendItem },
+        });
+        expect(restored.polygons.map((p) => [p.id, p.name])).toEqual([
+            ['p1', 'Polygon 2'],
+            ['p2', 'Swimming hole'],
+        ]);
+        expect(restored.nextPolygonNumber).toBe(3);
+    });
+
+    it('findFeature and hasFeature include polygons', () => {
+        const block = TripReportMapBlock.createEmpty(MAX_UNDO).withNewPolygon([
+            [0, 0],
+            [1, 0],
+            [1, 1],
+        ]);
+        const id = block.polygons[0]!.id;
+        expect(block.hasFeature(id)).toBe(true);
+        expect(block.hasLinkableFeatures).toBe(true);
+        expect(block.findFeature(id)).toMatchObject({ kind: 'polygon' });
+    });
+});
+
+function legacyPolygon(legendId: string, name: string) {
+    return {
         feature: {
             type: 'Feature',
             properties: { [LEGEND_ID_PROPERTY]: legendId },
@@ -190,35 +278,5 @@ describe('TripReportMapBlock polygon numbering', () => {
             },
         },
         legendItem: new PolygonLegendItem(legendId, name, new Bounds(1, 0, 1, 0)).toPlain(),
-    });
-
-    it('starts at 1 and round-trips through JSON', () => {
-        const block = TripReportMapBlock.createEmpty(MAX_UNDO);
-        expect(block.nextPolygonNumber).toBe(1);
-        const json = { ...block.toJSON(), nextPolygonNumber: 4 };
-        expect(json.nextPolygonNumber).toBe(4);
-        const restored = TripReportMapBlock.fromResult(JSON.parse(JSON.stringify(json)));
-        expect(restored.nextPolygonNumber).toBe(4);
-        expect(restored.toJSON().nextPolygonNumber).toBe(4);
-    });
-
-    it('keeps its counter through other edits', () => {
-        const json = { ...TripReportMapBlock.createEmpty(MAX_UNDO).toJSON(), nextPolygonNumber: 3 };
-        const block = TripReportMapBlock.fromResult(json)
-            .withNewMarker([0, 0])
-            .withNewSegment();
-        expect(block.nextPolygonNumber).toBe(3);
-    });
-
-    it('continues numbering from polygon names when the counter is missing', () => {
-        const first = polygon('p1', 'Polygon 2');
-        const second = polygon('p2', 'Swimming hole');
-        const restored = TripReportMapBlock.fromResult({
-            blockType: 'map',
-            id: 'map-1',
-            features: [first.feature, second.feature],
-            legend: { p1: first.legendItem, p2: second.legendItem },
-        });
-        expect(restored.nextPolygonNumber).toBe(3);
-    });
-});
+    };
+}

@@ -1,4 +1,4 @@
-import { TripReportFeatureRef, type TripReportFeatureRefJson } from '../../tripReportFeatureRef';
+import { TripReportFeatureRef, type TripReportFeatureRefJson } from '../map/features/tripReportFeatureRef';
 import { createBlockId } from '../createBlockId';
 import { registerTripReportBlockParser, TripReportBlock } from '../tripReportBlock';
 import { TripReportBlockType } from '../tripReportBlockType';

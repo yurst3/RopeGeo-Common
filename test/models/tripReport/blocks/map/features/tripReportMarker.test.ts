@@ -6,7 +6,7 @@ import {
     TripReportMarker,
     TripReportMarkerStyle,
     type TripReportMarkerJson,
-} from '../../../src/models';
+} from '../../../../../../src/models';
 
 const POINT: Point = { type: 'Point', coordinates: [-109.45, 38.55, 1500] };
 

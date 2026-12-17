@@ -1,7 +1,7 @@
 import type { Feature, FeatureCollection, GeoJsonProperties, LineString, Point } from 'geojson';
-import { LengthMeasurement, METERS } from '../measurements/lengthMeasurement';
-import { ROPEGEO_PROPERTY, STYLE_PROPERTY } from '../mapFile/util/properties';
-import { Bounds } from '../minimap/bounds';
+import { LengthMeasurement, METERS } from '../../../../measurements/lengthMeasurement';
+import { ROPEGEO_PROPERTY, STYLE_PROPERTY } from '../../../../mapFile/util/properties';
+import { Bounds } from '../../../../minimap/bounds';
 import {
     importedTripReportColors,
     LINE_SEGMENT_WIDTH_PX,

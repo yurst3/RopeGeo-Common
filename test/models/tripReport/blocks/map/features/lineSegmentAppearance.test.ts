@@ -4,7 +4,7 @@ import {
     nearestLineColor,
     nearestLineThickness,
     TRIP_REPORT_LINE_COLORS,
-} from '../../../src/models';
+} from '../../../../../../src/models';
 
 describe('nearestLineColor', () => {
     it('maps each palette color to itself', () => {

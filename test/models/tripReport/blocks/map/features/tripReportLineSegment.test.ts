@@ -6,7 +6,7 @@ import {
     METERS,
     TripReportLineSegment,
     type TripReportLineSegmentJson,
-} from '../../../src/models';
+} from '../../../../../../src/models';
 
 const boundsOf = (segment: TripReportLineSegment) =>
     segment.bounds == null

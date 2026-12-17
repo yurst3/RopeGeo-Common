@@ -1,4 +1,4 @@
-import { parseTripReportLinkTarget, type TripReportLinkTarget } from '../../../tripReportFeatureRef';
+import { parseTripReportLinkTarget, type TripReportLinkTarget } from '../features/tripReportFeatureRef';
 import type { TripReportMapBlock } from '../tripReportMapBlock';
 import type { MapBlockUndoChangeJson } from './mapBlockUndoChangeJson';
 

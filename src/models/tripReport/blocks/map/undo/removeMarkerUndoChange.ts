@@ -1,6 +1,6 @@
 import type { TripReportMapBlock } from '../tripReportMapBlock';
-import type { TripReportLinkTarget } from '../../../tripReportFeatureRef';
-import { TripReportMarker, type TripReportMarkerJson } from '../../../tripReportMarker';
+import type { TripReportLinkTarget } from '../features/tripReportFeatureRef';
+import { TripReportMarker, type TripReportMarkerJson } from '../features/tripReportMarker';
 import { MapBlockUndoChange } from './mapBlockUndoChange';
 
 export type RemoveMarkerUndoChangeJson = {

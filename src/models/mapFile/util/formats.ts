@@ -6,6 +6,11 @@ export const MAP_FILE_EXPORT_FORMATS = ['gpx', 'kml', 'geojson'] as const;
 /** Map file formats that can be exported. */
 export type MapFileExportFormat = (typeof MAP_FILE_EXPORT_FORMATS)[number];
 
+/** Whether an export format can represent polygon geometries natively (GPX cannot). */
+export function mapFileExportSupportsPolygons(format: MapFileExportFormat): boolean {
+    return format !== 'gpx';
+}
+
 /** File extension (without the dot) written for each format. */
 export const MAP_FILE_EXTENSIONS: Record<MapFileImportFormat, string> = {
     gpx: 'gpx',

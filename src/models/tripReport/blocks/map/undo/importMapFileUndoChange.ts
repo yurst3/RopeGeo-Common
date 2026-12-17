@@ -7,36 +7,39 @@ export type ImportMapFileUndoChangeJson = {
     segmentIds: string[];
     /** Marker ids that this import actually added (collisions omitted). */
     markerIds: string[];
-    /** Polygon/feature legend ids that this import actually added (collisions omitted). */
-    featureIds: string[];
+    /** Polygon ids that this import actually added (collisions omitted). */
+    polygonIds: string[];
 };
 
 /**
  * Undoes {@link TripReportMapBlock.withMapFileImported} by removing only the segments, markers,
- * and imported polygons that the import newly added — never ids that were skipped as collisions.
+ * and polygons that the import newly added — never ids that were skipped as collisions.
  */
 export class ImportMapFileUndoChange extends MapBlockUndoChange {
     readonly type = 'importMapFile' as const;
     readonly segmentIds: readonly string[];
     readonly markerIds: readonly string[];
-    readonly featureIds: readonly string[];
+    readonly polygonIds: readonly string[];
 
-    constructor(segmentIds: readonly string[], markerIds: readonly string[], featureIds: readonly string[]) {
+    constructor(
+        segmentIds: readonly string[],
+        markerIds: readonly string[],
+        polygonIds: readonly string[],
+    ) {
         super();
         this.segmentIds = segmentIds;
         this.markerIds = markerIds;
-        this.featureIds = featureIds;
+        this.polygonIds = polygonIds;
     }
 
     apply(block: TripReportMapBlock): TripReportMapBlock {
         const segmentIds = new Set(this.segmentIds);
         const markerIds = new Set(this.markerIds);
-        let next = block.withSegments(block.segments.filter((segment) => !segmentIds.has(segment.id)));
-        next = next.withMarkers(next.markers.filter((marker) => !markerIds.has(marker.id)));
-        for (const featureId of this.featureIds) {
-            next = next.withFeatureRemoved(featureId);
-        }
-        return next;
+        const polygonIds = new Set(this.polygonIds);
+        return block
+            .withSegments(block.segments.filter((segment) => !segmentIds.has(segment.id)))
+            .withMarkers(block.markers.filter((marker) => !markerIds.has(marker.id)))
+            .withPolygons(block.polygons.filter((polygon) => !polygonIds.has(polygon.id)));
     }
 
     toJSON(): ImportMapFileUndoChangeJson {
@@ -44,16 +47,21 @@ export class ImportMapFileUndoChange extends MapBlockUndoChange {
             type: this.type,
             segmentIds: [...this.segmentIds],
             markerIds: [...this.markerIds],
-            featureIds: [...this.featureIds],
+            polygonIds: [...this.polygonIds],
         };
     }
 
     static fromResult(result: unknown): ImportMapFileUndoChange {
         const r = result as Record<string, unknown>;
+        // Legacy saves used `featureIds` for imported polygons.
+        const polygonIdsRaw = r.polygonIds ?? r.featureIds;
         return new ImportMapFileUndoChange(
             ImportMapFileUndoChange.parseIdArray(r.segmentIds, 'ImportMapFileUndoChange.segmentIds'),
             ImportMapFileUndoChange.parseIdArray(r.markerIds, 'ImportMapFileUndoChange.markerIds'),
-            ImportMapFileUndoChange.parseIdArray(r.featureIds, 'ImportMapFileUndoChange.featureIds'),
+            ImportMapFileUndoChange.parseIdArray(
+                polygonIdsRaw,
+                'ImportMapFileUndoChange.polygonIds',
+            ),
         );
     }
 

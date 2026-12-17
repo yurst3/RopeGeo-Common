@@ -8,17 +8,18 @@ import { TripReportBlock, type TripReportBlockJson } from './blocks/tripReportBl
 import { TripReportBlockType } from './blocks/tripReportBlockType';
 import { TripReportMapBlock, type TripReportLinkableFeature } from './blocks/map/tripReportMapBlock';
 import { RemoveMarkerUndoChange } from './blocks/map/undo/removeMarkerUndoChange';
+import { RemovePolygonUndoChange } from './blocks/map/undo/removePolygonUndoChange';
 import { RemoveSegmentUndoChange } from './blocks/map/undo/removeSegmentUndoChange';
 import { TripReportMediaBlock } from './blocks/media/tripReportMediaBlock';
 import { TripReportMediaItem, TripReportMediaKind } from './blocks/media/tripReportMediaItem';
 import { TripReportTextBlock } from './blocks/text/tripReportTextBlock';
-import { TripReportFeatureRef, type TripReportLinkTarget } from './tripReportFeatureRef';
+import { TripReportFeatureRef, type TripReportLinkTarget } from './blocks/map/features/tripReportFeatureRef';
 import {
     distanceMetersBetween,
     type TripReportLineColor,
     type TripReportWaypoint,
-} from './tripReportLineSegment';
-import { TripReportMarkerStyle } from './tripReportMarker';
+} from './blocks/map/features/tripReportLineSegment';
+import { TripReportMarkerStyle } from './blocks/map/features/tripReportMarker';
 import { TripReportDates, type TripReportDatesJson } from './tripReportDates';
 
 /** Saved pages may be offline previews, so a linked page can be either kind. */
@@ -121,12 +122,12 @@ function countMedia(blocks: readonly TripReportBlock[]): { images: number; video
     return { images, videos };
 }
 
-/** Segment, marker, and imported feature ids on a map block. */
+/** Segment, marker, and polygon ids on a map block. */
 function featureIdsOf(block: TripReportMapBlock): Set<string> {
     return new Set([
         ...block.segments.map((segment) => segment.id),
         ...block.markers.map((marker) => marker.id),
-        ...Object.keys(block.legend),
+        ...block.polygons.map((polygon) => polygon.id),
     ]);
 }
 
@@ -400,9 +401,23 @@ export class TripReport {
     }
 
     /**
+     * Content blocks in display order. Pass the report's current blocks, rearranged; this does
+     * not add, remove, or edit a block. The same order returns this report.
+     */
+    withBlocks(blocks: readonly TripReportBlock[]): TripReport {
+        if (
+            blocks.length === this.blocks.length &&
+            blocks.every((block, index) => block === this.blocks[index])
+        ) {
+            return this;
+        }
+        return this.copy({ blocks: [...blocks] });
+    }
+
+    /**
      * Replaces the block with `blockId` by `update(block)`. Links never point at a missing
-     * feature afterwards: when a map block loses a segment, marker, or imported feature, every
-     * link to it is removed in the same update (the undo entry for a removed marker or segment
+     * feature afterwards: when a map block loses a segment, marker, or polygon, every link to it
+     * is removed in the same update (the undo entry for a removed marker, segment, or polygon
      * remembers them so {@link withMapBlockUndone} can restore them), and a text or media block
      * that is updated to link to a missing feature loses that link.
      */
@@ -438,8 +453,8 @@ export class TripReport {
     }
 
     /**
-     * When `next`'s newest undo entry removes a marker or segment that links point at, stores
-     * those link targets on the entry.
+     * When `next`'s newest undo entry removes a marker, segment, or polygon that links point at,
+     * stores those link targets on the entry.
      */
     private withUndoLinksCaptured(
         previous: TripReportMapBlock,
@@ -449,12 +464,19 @@ export class TripReport {
         const top = next.topUndoChange;
         if (top === previous.topUndoChange) return next;
         let featureId: string | undefined;
-        let withLinks: ((targets: readonly TripReportLinkTarget[]) => RemoveMarkerUndoChange | RemoveSegmentUndoChange) | undefined;
+        let withLinks:
+            | ((
+                  targets: readonly TripReportLinkTarget[],
+              ) => RemoveMarkerUndoChange | RemoveSegmentUndoChange | RemovePolygonUndoChange)
+            | undefined;
         if (top instanceof RemoveMarkerUndoChange) {
             featureId = top.marker.id;
             withLinks = (targets) => top.withLinks(targets);
         } else if (top instanceof RemoveSegmentUndoChange) {
             featureId = top.segment.id;
+            withLinks = (targets) => top.withLinks(targets);
+        } else if (top instanceof RemovePolygonUndoChange) {
+            featureId = top.polygon.id;
             withLinks = (targets) => top.withLinks(targets);
         }
         if (featureId === undefined || withLinks === undefined || !removedFeatureIds.has(featureId)) return next;
@@ -604,10 +626,10 @@ export class TripReport {
     }
 
     /**
-     * Undoes the map block's latest edit. Undoing the removal of a marker or segment also
-     * re-links the text blocks and media items that were linked to it, except any that no longer
-     * exist or have since been linked to something else. Undoing an add, import, or split removes
-     * features for good, and their links with them.
+     * Undoes the map block's latest edit. Undoing the removal of a marker, segment, or polygon
+     * also re-links the text blocks and media items that were linked to it, except any that no
+     * longer exist or have since been linked to something else. Undoing an add, import, or split
+     * removes features for good, and their links with them.
      */
     withMapBlockUndone(mapBlockId: string): TripReport {
         const mapBlock = this.blocks.find((block) => block.id === mapBlockId);
@@ -620,6 +642,9 @@ export class TripReport {
             targets = top.links;
         } else if (top instanceof RemoveSegmentUndoChange) {
             featureId = top.segment.id;
+            targets = top.links;
+        } else if (top instanceof RemovePolygonUndoChange) {
+            featureId = top.polygon.id;
             targets = top.links;
         }
         const undone = this.withBlockUpdated(mapBlockId, (block) => (block as TripReportMapBlock).undoChange());

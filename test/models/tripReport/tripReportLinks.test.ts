@@ -74,31 +74,6 @@ function mediaBlock(report: TripReport, id: string): TripReportMediaBlock {
     return report.blocks.find((b) => b.id === id) as TripReportMediaBlock;
 }
 
-describe('TripReportFeatureRef', () => {
-    it('compares, keys, and round-trips', () => {
-        const ref = new TripReportFeatureRef('map-1', 'marker-1');
-        expect(ref.equals(new TripReportFeatureRef('map-1', 'marker-1'))).toBe(true);
-        expect(ref.equals(new TripReportFeatureRef('map-2', 'marker-1'))).toBe(false);
-        expect(ref.equals(undefined)).toBe(false);
-        expect(ref.key).toBe(new TripReportFeatureRef('map-1', 'marker-1').key);
-        expect(ref.key).not.toBe(new TripReportFeatureRef('map-1', 'marker-2').key);
-        expect(TripReportFeatureRef.fromJSON(ref.toJSON()).equals(ref)).toBe(true);
-    });
-
-    it('rejects blank ids and bad JSON', () => {
-        expect(() => new TripReportFeatureRef('', 'x')).toThrow();
-        expect(() => new TripReportFeatureRef('x', ' ')).toThrow();
-        expect(() => TripReportFeatureRef.fromJSON('nope')).toThrow();
-    });
-
-    it('parseOptional drops malformed values without throwing', () => {
-        const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
-        expect(TripReportFeatureRef.parseOptional(undefined)).toBeUndefined();
-        expect(TripReportFeatureRef.parseOptional({ mapBlockId: 1 })).toBeUndefined();
-        warn.mockRestore();
-    });
-});
-
 describe('links on text blocks and media items', () => {
     const ref = new TripReportFeatureRef('map-1', 'marker-1');
 

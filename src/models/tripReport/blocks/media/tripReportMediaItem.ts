@@ -1,5 +1,5 @@
 import { createUuidV4 } from '../../createUuidV4';
-import { TripReportFeatureRef, type TripReportFeatureRefJson } from '../../tripReportFeatureRef';
+import { TripReportFeatureRef, type TripReportFeatureRefJson } from '../map/features/tripReportFeatureRef';
 
 export enum TripReportMediaKind {
     Image = 'image',

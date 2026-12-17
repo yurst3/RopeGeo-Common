@@ -166,6 +166,19 @@ export type {
     LengthMeasurementUnit,
     LengthMeasurementSystem,
 } from './measurements/lengthMeasurement';
+export {
+    AreaMeasurement,
+    SQUARE_FEET,
+    SQUARE_MILES,
+    SQUARE_METERS,
+    SQUARE_KILOMETERS,
+} from './measurements/areaMeasurement';
+export type {
+    AreaImperialSystem,
+    AreaMetricSystem,
+    AreaMeasurementUnit,
+    AreaMeasurementSystem,
+} from './measurements/areaMeasurement';
 export { TimeMeasurement, MINUTES, HOURS, DAYS } from './measurements/timeMeasurement';
 export type {
     StandardSystem,
@@ -234,6 +247,7 @@ export {
     MAP_FILE_EXTENSIONS,
     MAP_FILE_IMPORT_FORMATS,
     MAP_FILE_MIME_TYPES,
+    mapFileExportSupportsPolygons,
     mapFileFormatFromFileName,
     type MapFileExportFormat,
     type MapFileImportFormat,
@@ -296,6 +310,9 @@ export { TRIP_REPORT_BLOCK_TYPES, TripReportBlockType } from './tripReport/block
 export {
     TripReportMapBlock,
     type ImportMapFileOptions,
+    type MapFileImportResult,
+    type MapFileImportSkipReason,
+    type MapFileImportSkippedFeature,
     type TripReportLinkableFeature,
     type TripReportMapBlockJson,
 } from './tripReport/blocks/map/tripReportMapBlock';
@@ -315,6 +332,14 @@ export {
     type AddMarkerUndoChangeJson,
 } from './tripReport/blocks/map/undo/addMarkerUndoChange';
 export {
+    AddPolygonUndoChange,
+    type AddPolygonUndoChangeJson,
+} from './tripReport/blocks/map/undo/addPolygonUndoChange';
+export {
+    AddPolygonWaypointUndoChange,
+    type AddPolygonWaypointUndoChangeJson,
+} from './tripReport/blocks/map/undo/addPolygonWaypointUndoChange';
+export {
     AddSegmentUndoChange,
     type AddSegmentUndoChangeJson,
 } from './tripReport/blocks/map/undo/addSegmentUndoChange';
@@ -333,6 +358,14 @@ export {
     type MoveMarkerUndoChangeJson,
 } from './tripReport/blocks/map/undo/moveMarkerUndoChange';
 export {
+    MovePolygonUndoChange,
+    type MovePolygonUndoChangeJson,
+} from './tripReport/blocks/map/undo/movePolygonUndoChange';
+export {
+    MovePolygonWaypointUndoChange,
+    type MovePolygonWaypointUndoChangeJson,
+} from './tripReport/blocks/map/undo/movePolygonWaypointUndoChange';
+export {
     MoveWaypointUndoChange,
     type MoveWaypointUndoChangeJson,
 } from './tripReport/blocks/map/undo/moveWaypointUndoChange';
@@ -341,6 +374,14 @@ export {
     RemoveMarkerUndoChange,
     type RemoveMarkerUndoChangeJson,
 } from './tripReport/blocks/map/undo/removeMarkerUndoChange';
+export {
+    RemovePolygonUndoChange,
+    type RemovePolygonUndoChangeJson,
+} from './tripReport/blocks/map/undo/removePolygonUndoChange';
+export {
+    RemovePolygonWaypointUndoChange,
+    type RemovePolygonWaypointUndoChangeJson,
+} from './tripReport/blocks/map/undo/removePolygonWaypointUndoChange';
 export {
     RemoveSegmentUndoChange,
     type RemoveSegmentUndoChangeJson,
@@ -358,7 +399,7 @@ export {
     parseTripReportLinkTarget,
     type TripReportFeatureRefJson,
     type TripReportLinkTarget,
-} from './tripReport/tripReportFeatureRef';
+} from './tripReport/blocks/map/features/tripReportFeatureRef';
 export { addDays, TripReportDates, type TripReportDatesJson } from './tripReport/tripReportDates';
 export { TripReportDraft, type TripReportDraftJson } from './tripReport/tripReportDraft';
 export {
@@ -376,7 +417,7 @@ export {
     type TripReportLineStyle,
     type TripReportLineThickness,
     type TripReportWaypoint,
-} from './tripReport/tripReportLineSegment';
+} from './tripReport/blocks/map/features/tripReportLineSegment';
 export {
     DEFAULT_TRIP_REPORT_MARKER_STYLE,
     TRIP_REPORT_MARKER_STYLES,
@@ -384,7 +425,7 @@ export {
     TripReportMarkerStyle,
     type FromMapFilePointOptions,
     type TripReportMarkerJson,
-} from './tripReport/tripReportMarker';
+} from './tripReport/blocks/map/features/tripReportMarker';
 export {
     importedTripReportColors,
     LINE_SEGMENT_COLOR_HEX,
@@ -396,7 +437,21 @@ export {
     tripReportColorHex,
     type TripReportColor,
     type TripReportHexColor,
-} from './tripReport/lineSegmentAppearance';
+} from './tripReport/blocks/map/features/lineSegmentAppearance';
+export {
+    DEFAULT_TRIP_REPORT_POLYGON_BORDER_STYLE,
+    DEFAULT_TRIP_REPORT_POLYGON_FILL,
+    DEFAULT_TRIP_REPORT_POLYGON_HIDDEN_TOGGLE,
+    TRIP_REPORT_POLYGON_FILLS,
+    TRIP_REPORT_POLYGON_MIN_WAYPOINTS,
+    TripReportPolygon,
+    normalizePolygonWaypoints,
+    polygonAreaSquareMeters,
+    polygonIsSelfIntersecting,
+    type FromMapFilePolygonOptions,
+    type TripReportPolygonFill,
+    type TripReportPolygonJson,
+} from './tripReport/blocks/map/features/tripReportPolygon';
 export {
     UserAvatar,
     type UserAvatarBadgeIcon,

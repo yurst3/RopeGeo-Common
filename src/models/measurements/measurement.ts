@@ -10,9 +10,10 @@ export interface MeasurementUnit {
 }
 
 /**
- * Abstract base for {@link LengthMeasurement} and {@link TimeMeasurement}. Holds a numeric
- * `value` and a `unit` descriptor, and centralizes value formatting + freedom spacing so a
- * range wrapper ({@link MinMax}) can treat both subclasses uniformly via `instanceof Measurement`.
+ * Abstract base for {@link LengthMeasurement}, {@link AreaMeasurement}, and {@link TimeMeasurement}.
+ * Holds a numeric `value` and a `unit` descriptor, and centralizes value formatting + freedom
+ * spacing so a range wrapper ({@link MinMax}) can treat subclasses uniformly via
+ * `instanceof Measurement`.
  */
 export abstract class Measurement {
     abstract readonly measurementType: string;

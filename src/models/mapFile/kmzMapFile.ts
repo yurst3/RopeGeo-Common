@@ -8,6 +8,7 @@ import { MapFileParseError } from './mapFileParseError';
 /** A KMZ file: a zip archive whose main KML document is `doc.kml` (or else its first `.kml`). */
 export class KMZMapFile extends MapFile {
     readonly format = 'kmz' as const;
+    readonly supportsPolygons = true;
     readonly bytes: Uint8Array;
 
     constructor(fileName: string, content: MapFileContent) {

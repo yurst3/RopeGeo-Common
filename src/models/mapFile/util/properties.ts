@@ -28,6 +28,8 @@ export const ROPEGEO_PROPERTY = {
     style: 'ropegeo:style',
     thickness: 'ropegeo:thickness',
     showDirection: 'ropegeo:show-direction',
+    fill: 'ropegeo:fill',
+    borderStyle: 'ropegeo:border-style',
 } as const;
 
 export const ROPEGEO_PROPERTY_PREFIX = 'ropegeo:';

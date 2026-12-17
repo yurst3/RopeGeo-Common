@@ -1,5 +1,5 @@
 import type { Feature, GeoJsonProperties, Point } from 'geojson';
-import { ROPEGEO_PROPERTY, STYLE_PROPERTY } from '../mapFile/util/properties';
+import { ROPEGEO_PROPERTY, STYLE_PROPERTY } from '../../../../mapFile/util/properties';
 import {
     importedTripReportColors,
     parseTripReportColor,

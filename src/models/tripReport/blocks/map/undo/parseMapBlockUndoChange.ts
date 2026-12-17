@@ -1,11 +1,17 @@
 import { AddMarkerUndoChange } from './addMarkerUndoChange';
+import { AddPolygonUndoChange } from './addPolygonUndoChange';
+import { AddPolygonWaypointUndoChange } from './addPolygonWaypointUndoChange';
 import { AddSegmentUndoChange } from './addSegmentUndoChange';
 import { AddWaypointUndoChange } from './addWaypointUndoChange';
 import { ImportMapFileUndoChange } from './importMapFileUndoChange';
 import type { MapBlockUndoChange } from './mapBlockUndoChange';
 import { MoveMarkerUndoChange } from './moveMarkerUndoChange';
+import { MovePolygonUndoChange } from './movePolygonUndoChange';
+import { MovePolygonWaypointUndoChange } from './movePolygonWaypointUndoChange';
 import { MoveWaypointUndoChange } from './moveWaypointUndoChange';
 import { RemoveMarkerUndoChange } from './removeMarkerUndoChange';
+import { RemovePolygonUndoChange } from './removePolygonUndoChange';
+import { RemovePolygonWaypointUndoChange } from './removePolygonWaypointUndoChange';
 import { RemoveSegmentUndoChange } from './removeSegmentUndoChange';
 import { RemoveWaypointUndoChange } from './removeWaypointUndoChange';
 import { SplitSegmentUndoChange } from './splitSegmentUndoChange';
@@ -35,6 +41,18 @@ export function parseMapBlockUndoChange(result: unknown): MapBlockUndoChange {
             return RemoveWaypointUndoChange.fromResult(result);
         case 'splitSegment':
             return SplitSegmentUndoChange.fromResult(result);
+        case 'addPolygon':
+            return AddPolygonUndoChange.fromResult(result);
+        case 'removePolygon':
+            return RemovePolygonUndoChange.fromResult(result);
+        case 'movePolygon':
+            return MovePolygonUndoChange.fromResult(result);
+        case 'addPolygonWaypoint':
+            return AddPolygonWaypointUndoChange.fromResult(result);
+        case 'removePolygonWaypoint':
+            return RemovePolygonWaypointUndoChange.fromResult(result);
+        case 'movePolygonWaypoint':
+            return MovePolygonWaypointUndoChange.fromResult(result);
         case 'importMapFile':
             return ImportMapFileUndoChange.fromResult(result);
         default:

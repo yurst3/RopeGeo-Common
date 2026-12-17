@@ -40,6 +40,11 @@ function defaultMapFileReader(): MapFileReader {
  */
 export abstract class MapFile {
     abstract readonly format: MapFileImportFormat;
+    /**
+     * Whether this format can represent polygon geometries natively. When false (GPX), exporters
+     * should convert polygons to line features before writing.
+     */
+    abstract readonly supportsPolygons: boolean;
     /** File name, without directories. */
     readonly fileName: string;
 

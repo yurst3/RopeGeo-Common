@@ -1,6 +1,6 @@
 import type { GeoJsonProperties } from 'geojson';
-import { parseHexColor, rgbToHex } from '../mapFile/util/export/color';
-import { ROPEGEO_PROPERTY } from '../mapFile/util/properties';
+import { parseHexColor, rgbToHex } from '../../../../mapFile/util/export/color';
+import { ROPEGEO_PROPERTY } from '../../../../mapFile/util/properties';
 import type { TripReportLineColor, TripReportLineThickness } from './tripReportLineSegment';
 
 /** An exact color outside the palette as lowercase `#rrggbb`, such as an imported file's own color. */

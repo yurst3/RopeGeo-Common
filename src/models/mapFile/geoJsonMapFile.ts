@@ -41,6 +41,7 @@ function asFeature(value: unknown): Feature | null {
  */
 export class GeoJsonMapFile extends MapFile {
     readonly format = 'geojson' as const;
+    readonly supportsPolygons = true;
     readonly geoJson: FeatureCollection;
 
     constructor(fileName: string, geoJson: FeatureCollection) {

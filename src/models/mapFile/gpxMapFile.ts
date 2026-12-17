@@ -28,6 +28,8 @@ function restoreRopeGeoProperties(collection: FeatureCollection): FeatureCollect
 /** A GPX 1.0/1.1 file: tracks and routes become lines, waypoints become points. */
 export class GPXMapFile extends MapFile {
     readonly format = 'gpx' as const;
+    /** GPX has no polygon geometry; exporters convert polygons to closed tracks. */
+    readonly supportsPolygons = false;
     readonly text: string;
 
     constructor(fileName: string, content: MapFileContent) {

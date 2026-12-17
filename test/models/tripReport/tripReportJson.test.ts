@@ -184,6 +184,20 @@ describe('TripReport banner asset', () => {
     });
 });
 
+describe('TripReport block order', () => {
+    it('reorders blocks without changing them', () => {
+        const report = sampleReport();
+        const [text, map, media] = report.blocks;
+        const reordered = report.withBlocks([media!, text!, map!]);
+        expect(reordered.blocks.map((block) => block.id)).toEqual([media!.id, text!.id, map!.id]);
+        expect(reordered.blocks[0]).toBe(media);
+        expect(reordered.mapBlocks.map((block) => block.id)).toEqual([map!.id]);
+        expect(reordered.title).toBe(report.title);
+        expect(reordered.withBlocks(reordered.blocks)).toBe(reordered);
+        expect(report.blocks.map((block) => block.id)).toEqual([text!.id, map!.id, media!.id]);
+    });
+});
+
 describe('TripReportDraft', () => {
     it('summarizes a report and round-trips', () => {
         const report = sampleReport();
