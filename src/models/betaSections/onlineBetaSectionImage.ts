@@ -29,6 +29,14 @@ export class OnlineBetaSectionImage extends BetaSectionImage {
         this.previewUrl = previewUrl;
     }
 
+    protected galleryPreviewUri(): string | null {
+        return this.bannerUrl ?? this.previewUrl ?? this.fullUrl;
+    }
+
+    protected galleryFullUri(): string | null {
+        return this.fullUrl ?? this.bannerUrl ?? this.previewUrl;
+    }
+
     toOffline(
         downloadedBannerPath: string | null,
         downloadedFullPath: string | null,

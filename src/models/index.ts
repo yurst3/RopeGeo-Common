@@ -92,6 +92,15 @@ export { RoutesGeojson } from './api/results/routeGeojson';
 export { RouteResult } from './api/results/routeResult';
 export { RoutesParams } from './api/params/routesParams';
 export { BetaSectionImage } from './betaSections/betaSectionImage';
+export { escapeHtml, plainTextToCaptionHtml } from './mediaGallery/escapeHtml';
+export {
+    MediaGalleryItem,
+    MEDIA_GALLERY_LOAD_TYPES,
+    MEDIA_GALLERY_KINDS,
+    type MediaGalleryLoadType,
+    type MediaGalleryKind,
+    type MediaGalleryItemFields,
+} from './mediaGallery/mediaGalleryItem';
 export { OnlineBetaSectionImage } from './betaSections/onlineBetaSectionImage';
 export { OfflineBetaSectionImage } from './betaSections/offlineBetaSectionImage';
 export { DownloadBytes } from './betaSections/downloadBytes';

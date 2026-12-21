@@ -23,6 +23,14 @@ export class OfflineBetaSectionImage extends BetaSectionImage {
         this.downloadedPreviewPath = downloadedPreviewPath;
     }
 
+    protected galleryPreviewUri(): string | null {
+        return this.downloadedBannerPath ?? this.downloadedPreviewPath ?? this.downloadedFullPath;
+    }
+
+    protected galleryFullUri(): string | null {
+        return this.downloadedFullPath ?? this.downloadedBannerPath ?? this.downloadedPreviewPath;
+    }
+
     static fromResult(result: unknown): OfflineBetaSectionImage {
         if (result == null || typeof result !== 'object') {
             throw new Error('OfflineBetaSectionImage result must be an object');

@@ -1,4 +1,5 @@
 import { FetchType } from '../fetchType';
+import { MediaGalleryItem } from '../mediaGallery/mediaGalleryItem';
 import { DownloadBytes } from './downloadBytes';
 
 const betaSectionImageParsers = new Map<FetchType, (result: unknown) => BetaSectionImage>();
@@ -36,6 +37,35 @@ export abstract class BetaSectionImage {
         this.latestRevisionDate = new Date(latestRevisionDate);
         this.authors = authors != null ? authors.slice() : null;
     }
+
+    /**
+     * Maps this image onto a URL-backed gallery item.
+     * Returns `null` when the image has no usable preview or full URI.
+     */
+    toMediaGalleryItem(): MediaGalleryItem | null {
+        const previewSource = usableUri(this.galleryPreviewUri());
+        const fullSource = usableUri(this.galleryFullUri());
+        const previewUri = previewSource ?? fullSource;
+        const fullUri = fullSource ?? previewSource;
+        if (previewUri == null && fullUri == null) return null;
+
+        return new MediaGalleryItem({
+            key: this.id,
+            loadType: 'url',
+            kind: 'image',
+            captionHtml: this.caption,
+            authors: this.authors,
+            linkUrl: this.linkUrl,
+            previewUri,
+            fullUri,
+        });
+    }
+
+    /** Thumbnail source for {@link toMediaGalleryItem}; subclasses choose the rendition. */
+    protected abstract galleryPreviewUri(): string | null;
+
+    /** Fullscreen source for {@link toMediaGalleryItem}; subclasses choose the rendition. */
+    protected abstract galleryFullUri(): string | null;
 
     static fromResult(result: unknown, fetchType?: FetchType): BetaSectionImage {
         if (result == null || typeof result !== 'object') {
@@ -172,4 +202,9 @@ export abstract class BetaSectionImage {
         }
         obj.latestRevisionDate = new Date(obj.latestRevisionDate as string);
     }
+}
+
+function usableUri(value: string | null | undefined): string | null {
+    if (value == null) return null;
+    return value.trim().length === 0 ? null : value;
 }

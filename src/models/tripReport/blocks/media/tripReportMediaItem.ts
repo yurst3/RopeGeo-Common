@@ -1,3 +1,5 @@
+import { plainTextToCaptionHtml } from '../../../mediaGallery/escapeHtml';
+import { MediaGalleryItem } from '../../../mediaGallery/mediaGalleryItem';
 import { createUuidV4 } from '../../createUuidV4';
 import { TripReportFeatureRef, type TripReportFeatureRefJson } from '../map/features/tripReportFeatureRef';
 
@@ -77,6 +79,18 @@ export class TripReportMediaItem {
      */
     withAsset(assetId: string, kind: TripReportMediaKind, caption = this.caption): TripReportMediaItem {
         return new TripReportMediaItem(this.id, assetId, kind, caption, this.linkedFeature);
+    }
+
+    /** Maps this library-backed item onto an asset-id gallery item. */
+    toMediaGalleryItem(): MediaGalleryItem {
+        return new MediaGalleryItem({
+            key: this.id,
+            loadType: 'assetId',
+            kind: this.kind,
+            captionHtml: plainTextToCaptionHtml(this.caption),
+            linkedFeature: this.linkedFeature ?? null,
+            assetId: this.assetId,
+        });
     }
 
     toJSON(): TripReportMediaItemJson {

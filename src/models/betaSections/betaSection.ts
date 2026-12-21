@@ -1,4 +1,5 @@
 import { FetchType } from '../fetchType';
+import type { MediaGalleryItem } from '../mediaGallery/mediaGalleryItem';
 import type { RelevanceStrength } from '../relevanceStrength';
 import { BetaSectionExcerpt } from './betaSectionExcerpt';
 import { BetaSectionImage } from './betaSectionImage';
@@ -36,6 +37,7 @@ export function registerBetaSectionParser(
 
 export abstract class BetaSection {
     abstract readonly fetchType: FetchType;
+    abstract readonly images: readonly BetaSectionImage[];
     order: number;
     title: string;
     text: string;
@@ -55,6 +57,19 @@ export abstract class BetaSection {
         this.text = text;
         this.latestRevisionDate = new Date(latestRevisionDate);
         this.id = id;
+    }
+
+    /**
+     * Maps this section's images onto gallery items, sorted by {@link BetaSectionImage.order}.
+     * Images without a usable URI are omitted.
+     */
+    toMediaGalleryItems(): MediaGalleryItem[] {
+        return [...this.images]
+            .sort((a, b) => a.order - b.order)
+            .flatMap((image) => {
+                const item = image.toMediaGalleryItem();
+                return item == null ? [] : [item];
+            });
     }
 
     /**

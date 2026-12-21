@@ -1,3 +1,4 @@
+import type { MediaGalleryItem } from '../../../mediaGallery/mediaGalleryItem';
 import type { TripReportFeatureRef } from '../map/features/tripReportFeatureRef';
 import { createBlockId } from '../createBlockId';
 import { registerTripReportBlockParser, TripReportBlock } from '../tripReportBlock';
@@ -214,6 +215,11 @@ export class TripReportMediaBlock extends TripReportBlock {
             }
         }
         return changed ? this.copy({ items: next }) : this;
+    }
+
+    /** Maps items onto gallery items in stored order. */
+    toMediaGalleryItems(): MediaGalleryItem[] {
+        return this.items.map((item) => item.toMediaGalleryItem());
     }
 
     toJSON(): TripReportMediaBlockJson {
