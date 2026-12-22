@@ -17,17 +17,25 @@ const LIMITS: TripReportLimits = {
     maxMapBlocks: 3,
     maxImages: 20,
     maxVideos: 5,
+    maxTitleCharacters: 80,
+    maxTextHeaderCharacters: 60,
+    maxTextBodyCharacters: 2000,
+    maxMediaCaptionCharacters: 200,
 };
 
 function sampleReport(): TripReport {
     return TripReport.createDraft(AUTHOR, LIMITS, new Date(2026, 9, 5, 15, 30))
         .withTitle('Canyon day')
         .withDates(new TripReportDates(new Date(2026, 9, 5), new Date(2026, 9, 7)))
-        .withBlockAdded(TripReportTextBlock.createEmpty().withHeader('Approach').withBody('Hot.'))
+        .withBlockAdded(
+            TripReportTextBlock.createEmpty(LIMITS.maxTextHeaderCharacters, LIMITS.maxTextBodyCharacters)
+                .withHeader('Approach')
+                .withBody('Hot.'),
+        )
         .withBlockAdded(
             TripReportMapBlock.createEmpty(10).withWaypointAppendedToActive([-109.5, 38.5], 'white'),
         )
-        .withBlockAdded(TripReportMediaBlock.createEmpty());
+        .withBlockAdded(TripReportMediaBlock.createEmpty(LIMITS.maxMediaCaptionCharacters));
 }
 
 describe('TripReport JSON', () => {
@@ -62,18 +70,34 @@ describe('TripReport JSON', () => {
 
 describe('TripReport block caps', () => {
     function image(assetId: string): TripReportMediaItem {
-        return TripReportMediaItem.create({ assetId, kind: TripReportMediaKind.Image });
+        return TripReportMediaItem.create({
+            assetId,
+            kind: TripReportMediaKind.Image,
+            characterLimit: LIMITS.maxMediaCaptionCharacters,
+        });
     }
 
     function video(assetId: string): TripReportMediaItem {
-        return TripReportMediaItem.create({ assetId, kind: TripReportMediaKind.Video });
+        return TripReportMediaItem.create({
+            assetId,
+            kind: TripReportMediaKind.Video,
+            characterLimit: LIMITS.maxMediaCaptionCharacters,
+        });
     }
 
     it('caps images and videos across any number of media blocks', () => {
-        const limits: TripReportLimits = { maxMapBlocks: 1, maxImages: 2, maxVideos: 1 };
+        const limits: TripReportLimits = {
+            maxMapBlocks: 1,
+            maxImages: 2,
+            maxVideos: 1,
+            maxTitleCharacters: 80,
+            maxTextHeaderCharacters: 60,
+            maxTextBodyCharacters: 2000,
+            maxMediaCaptionCharacters: 200,
+        };
         let report = TripReport.createDraft(AUTHOR, limits);
-        const first = TripReportMediaBlock.createEmpty();
-        const second = TripReportMediaBlock.createEmpty();
+        const first = TripReportMediaBlock.createEmpty(LIMITS.maxMediaCaptionCharacters);
+        const second = TripReportMediaBlock.createEmpty(LIMITS.maxMediaCaptionCharacters);
         report = report.withBlockAdded(first).withBlockAdded(second);
         expect(report.mediaBlockCount).toBe(2);
         expect(report.canAddImage).toBe(true);
@@ -109,13 +133,33 @@ describe('TripReport block caps', () => {
     });
 
     it('keeps saved items when a lower cap is supplied and ignores new ones past it', () => {
-        const wide: TripReportLimits = { maxMapBlocks: 1, maxImages: 5, maxVideos: 1 };
+        const wide: TripReportLimits = {
+            maxMapBlocks: 1,
+            maxImages: 5,
+            maxVideos: 1,
+            maxTitleCharacters: 80,
+            maxTextHeaderCharacters: 60,
+            maxTextBodyCharacters: 2000,
+            maxMediaCaptionCharacters: 200,
+        };
         const withImages = TripReport.createDraft(AUTHOR, wide).withBlockAdded(
-            TripReportMediaBlock.createEmpty().withItemsAdded([image('a'), image('b'), image('c')]),
+            TripReportMediaBlock.createEmpty(LIMITS.maxMediaCaptionCharacters).withItemsAdded([
+                image('a'),
+                image('b'),
+                image('c'),
+            ]),
         );
         expect(withImages.imageCount).toBe(3);
 
-        const tight: TripReportLimits = { maxMapBlocks: 1, maxImages: 1, maxVideos: 1 };
+        const tight: TripReportLimits = {
+            maxMapBlocks: 1,
+            maxImages: 1,
+            maxVideos: 1,
+            maxTitleCharacters: 80,
+            maxTextHeaderCharacters: 60,
+            maxTextBodyCharacters: 2000,
+            maxMediaCaptionCharacters: 200,
+        };
         const restored = TripReport.fromJSON(withImages.toJSON(), tight);
         expect(restored.imageCount).toBe(3);
         expect(restored.canAddImage).toBe(false);
@@ -131,10 +175,21 @@ describe('TripReport block caps', () => {
     });
 
     it('keeps the previous kind when a replacement would pass the other cap', () => {
-        const limits: TripReportLimits = { maxMapBlocks: 1, maxImages: 2, maxVideos: 1 };
+        const limits: TripReportLimits = {
+            maxMapBlocks: 1,
+            maxImages: 2,
+            maxVideos: 1,
+            maxTitleCharacters: 80,
+            maxTextHeaderCharacters: 60,
+            maxTextBodyCharacters: 2000,
+            maxMediaCaptionCharacters: 200,
+        };
         const photo = image('still');
         const report = TripReport.createDraft(AUTHOR, limits).withBlockAdded(
-            TripReportMediaBlock.createEmpty().withItemsAdded([photo, video('clip')]),
+            TripReportMediaBlock.createEmpty(LIMITS.maxMediaCaptionCharacters).withItemsAdded([
+                photo,
+                video('clip'),
+            ]),
         );
         const media = report.blocks[0] as TripReportMediaBlock;
         const next = report.withBlockUpdated(media.id, (block) =>
@@ -150,6 +205,70 @@ describe('TripReport block caps', () => {
         expect(() => TripReport.createDraft(AUTHOR, { ...LIMITS, maxImages: 0 })).toThrow(
             'TripReport.maxImages must be a positive integer',
         );
+        expect(() => TripReport.createDraft(AUTHOR, { ...LIMITS, maxTitleCharacters: 0 })).toThrow(
+            'TripReport.maxTitleCharacters must be a positive integer',
+        );
+    });
+});
+
+describe('TripReport character limits', () => {
+    it('counts the title as typed and reports a soft overflow', () => {
+        const report = TripReport.createDraft(AUTHOR, LIMITS).withTitle('Canyon day');
+        expect(report.titleCharacterLimit).toBe(LIMITS.maxTitleCharacters);
+        expect(report.titleCharacterCount).toBe('Canyon day'.length);
+        expect(report.isOverCharacterLimit()).toBe(false);
+
+        const over = report.withTitle('x'.repeat(LIMITS.maxTitleCharacters + 1));
+        expect(over.titleCharacterCount).toBe(LIMITS.maxTitleCharacters + 1);
+        expect(over.isOverCharacterLimit()).toBe(true);
+        expect(over.isValid).toBe(true);
+        expect(over.toJSON().title).toHaveLength(LIMITS.maxTitleCharacters + 1);
+        expect(over.toJSON()).not.toHaveProperty('titleCharacterLimit');
+        expect(over.toJSON()).not.toHaveProperty('titleCharacterCount');
+    });
+
+    it('stamps text and caption limits onto blocks and restores them from the app limits', () => {
+        const text = TripReportTextBlock.createEmpty(
+            LIMITS.maxTextHeaderCharacters,
+            LIMITS.maxTextBodyCharacters,
+        )
+            .withHeader('Approach')
+            .withBody('Hot.');
+        const item = TripReportMediaItem.create({
+            assetId: 'asset-1',
+            kind: TripReportMediaKind.Image,
+            caption: 'Pool',
+            characterLimit: LIMITS.maxMediaCaptionCharacters,
+        });
+        const report = TripReport.createDraft(AUTHOR, LIMITS)
+            .withBlockAdded(text)
+            .withBlockAdded(
+                TripReportMediaBlock.createEmpty(LIMITS.maxMediaCaptionCharacters).withItemAdded(item),
+            );
+
+        const savedText = report.blocks[0] as TripReportTextBlock;
+        const savedItem = (report.blocks[1] as TripReportMediaBlock).items[0]!;
+        expect(savedText.headerCharacterLimit).toBe(LIMITS.maxTextHeaderCharacters);
+        expect(savedText.bodyCharacterLimit).toBe(LIMITS.maxTextBodyCharacters);
+        expect(savedText.headerCharacterCount).toBe('Approach'.length);
+        expect(savedText.bodyCharacterCount).toBe('Hot.'.length);
+        expect(savedItem.characterLimit).toBe(LIMITS.maxMediaCaptionCharacters);
+        expect(savedItem.characterCount).toBe('Pool'.length);
+
+        const json = JSON.parse(JSON.stringify(report.toJSON()));
+        expect(json.blocks[0]).not.toHaveProperty('headerCharacterLimit');
+        expect(json.blocks[0]).not.toHaveProperty('bodyCharacterCount');
+        expect(json.blocks[1].items[0]).not.toHaveProperty('characterLimit');
+        expect(json.blocks[1].items[0]).not.toHaveProperty('characterCount');
+
+        const restored = TripReport.fromJSON(json, LIMITS);
+        const restoredText = restored.blocks[0] as TripReportTextBlock;
+        const restoredItem = (restored.blocks[1] as TripReportMediaBlock).items[0]!;
+        expect(restored.titleCharacterLimit).toBe(LIMITS.maxTitleCharacters);
+        expect(restoredText.headerCharacterLimit).toBe(LIMITS.maxTextHeaderCharacters);
+        expect(restoredText.bodyCharacterLimit).toBe(LIMITS.maxTextBodyCharacters);
+        expect(restoredItem.characterLimit).toBe(LIMITS.maxMediaCaptionCharacters);
+        expect(restoredItem.caption).toBe('Pool');
     });
 });
 

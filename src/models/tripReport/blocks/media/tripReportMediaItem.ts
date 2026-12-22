@@ -2,6 +2,7 @@ import { plainTextToCaptionHtml } from '../../../mediaGallery/escapeHtml';
 import { MediaGalleryItem } from '../../../mediaGallery/mediaGalleryItem';
 import { createUuidV4 } from '../../createUuidV4';
 import { TripReportFeatureRef, type TripReportFeatureRefJson } from '../map/features/tripReportFeatureRef';
+import { assertTripReportCharacterLimit } from '../../tripReportCharacterLimit';
 
 export enum TripReportMediaKind {
     Image = 'image',
@@ -24,6 +25,8 @@ export type TripReportMediaItemFields = {
     kind: TripReportMediaKind;
     caption?: string;
     linkedFeature?: TripReportFeatureRef;
+    /** Soft cap for {@link TripReportMediaItem.caption}. Not written to JSON. */
+    characterLimit: number;
 };
 
 /**
@@ -37,11 +40,14 @@ export class TripReportMediaItem {
     readonly kind: TripReportMediaKind;
     readonly caption: string;
     readonly linkedFeature?: TripReportFeatureRef;
+    /** Soft cap for {@link caption}. Not written to JSON. */
+    readonly characterLimit: number;
 
     constructor(
         id: string,
         assetId: string,
         kind: TripReportMediaKind,
+        characterLimit: number,
         caption = '',
         linkedFeature?: TripReportFeatureRef,
     ) {
@@ -50,6 +56,10 @@ export class TripReportMediaItem {
         this.kind = assertMediaKind(kind, 'TripReportMediaItem.kind');
         this.caption = caption;
         this.linkedFeature = linkedFeature;
+        this.characterLimit = assertTripReportCharacterLimit(
+            characterLimit,
+            'TripReportMediaItem.characterLimit',
+        );
     }
 
     static create(fields: TripReportMediaItemFields): TripReportMediaItem {
@@ -57,20 +67,45 @@ export class TripReportMediaItem {
             createUuidV4(),
             fields.assetId,
             fields.kind,
+            fields.characterLimit,
             fields.caption ?? '',
             fields.linkedFeature,
         );
     }
 
+    /** Characters in {@link caption} as typed, including spaces. */
+    get characterCount(): number {
+        return this.caption.length;
+    }
+
+    /** Whether {@link caption} is longer than {@link characterLimit}. Does not block saving. */
+    isOverCharacterLimit(): boolean {
+        return this.characterCount > this.characterLimit;
+    }
+
     withCaption(caption: string): TripReportMediaItem {
-        return new TripReportMediaItem(this.id, this.assetId, this.kind, caption, this.linkedFeature);
+        return new TripReportMediaItem(
+            this.id,
+            this.assetId,
+            this.kind,
+            this.characterLimit,
+            caption,
+            this.linkedFeature,
+        );
     }
 
     /** Links this item to `ref`, replacing any existing link. `undefined` removes the link. */
     withLinkedFeature(ref: TripReportFeatureRef | undefined): TripReportMediaItem {
         if (ref === undefined && this.linkedFeature === undefined) return this;
         if (ref != null && ref.equals(this.linkedFeature)) return this;
-        return new TripReportMediaItem(this.id, this.assetId, this.kind, this.caption, ref);
+        return new TripReportMediaItem(
+            this.id,
+            this.assetId,
+            this.kind,
+            this.characterLimit,
+            this.caption,
+            ref,
+        );
     }
 
     /**
@@ -78,7 +113,27 @@ export class TripReportMediaItem {
      * overridden).
      */
     withAsset(assetId: string, kind: TripReportMediaKind, caption = this.caption): TripReportMediaItem {
-        return new TripReportMediaItem(this.id, assetId, kind, caption, this.linkedFeature);
+        return new TripReportMediaItem(
+            this.id,
+            assetId,
+            kind,
+            this.characterLimit,
+            caption,
+            this.linkedFeature,
+        );
+    }
+
+    /** Applies the app's soft caption cap. The same limit returns this item. */
+    withCharacterLimit(characterLimit: number): TripReportMediaItem {
+        if (characterLimit === this.characterLimit) return this;
+        return new TripReportMediaItem(
+            this.id,
+            this.assetId,
+            this.kind,
+            characterLimit,
+            this.caption,
+            this.linkedFeature,
+        );
     }
 
     /** Maps this library-backed item onto an asset-id gallery item. */
@@ -104,7 +159,7 @@ export class TripReportMediaItem {
         return json;
     }
 
-    static fromJSON(json: TripReportMediaItemJson): TripReportMediaItem {
+    static fromJSON(json: TripReportMediaItemJson, characterLimit: number): TripReportMediaItem {
         if (json == null || typeof json !== 'object' || Array.isArray(json)) {
             throw new Error('TripReportMediaItem JSON must be an object');
         }
@@ -113,6 +168,7 @@ export class TripReportMediaItem {
             assertNonEmptyString(r.id, 'TripReportMediaItem.id'),
             assertNonEmptyString(r.assetId, 'TripReportMediaItem.assetId'),
             assertMediaKind(r.kind, 'TripReportMediaItem.kind'),
+            characterLimit,
             parseOptionalString(r.caption, 'TripReportMediaItem.caption'),
             TripReportFeatureRef.parseOptional(r.linkedFeature),
         );

@@ -313,6 +313,7 @@ export {
 export {
     registerTripReportBlockParser,
     TripReportBlock,
+    type TripReportBlockCharacterLimits,
     type TripReportBlockJson,
 } from './tripReport/blocks/tripReportBlock';
 export { TRIP_REPORT_BLOCK_TYPES, TripReportBlockType } from './tripReport/blocks/tripReportBlockType';

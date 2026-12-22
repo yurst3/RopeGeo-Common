@@ -9,11 +9,21 @@ export type TripReportBlockJson =
     | TripReportMapBlockJson
     | TripReportMediaBlockJson;
 
-const tripReportBlockParsers = new Map<TripReportBlockType, (result: unknown) => TripReportBlock>();
+/** App-owned soft character caps passed in when parsing text and media blocks. */
+export type TripReportBlockCharacterLimits = {
+    textHeaderCharacterLimit: number;
+    textBodyCharacterLimit: number;
+    mediaCaptionCharacterLimit: number;
+};
+
+const tripReportBlockParsers = new Map<
+    TripReportBlockType,
+    (result: unknown, limits: TripReportBlockCharacterLimits) => TripReportBlock
+>();
 
 export function registerTripReportBlockParser(
     blockType: TripReportBlockType,
-    parse: (result: unknown) => TripReportBlock,
+    parse: (result: unknown, limits: TripReportBlockCharacterLimits) => TripReportBlock,
 ): void {
     tripReportBlockParsers.set(blockType, parse);
 }
@@ -37,7 +47,7 @@ export abstract class TripReportBlock {
     /**
      * Validates `blockType` and delegates to the matching block parser.
      */
-    static fromResult(result: unknown): TripReportBlock {
+    static fromResult(result: unknown, limits: TripReportBlockCharacterLimits): TripReportBlock {
         if (result == null || typeof result !== 'object') {
             throw new Error('TripReportBlock result must be an object');
         }
@@ -52,7 +62,7 @@ export abstract class TripReportBlock {
         if (parser === undefined) {
             throw new Error(`No TripReportBlock parser registered for blockType ${JSON.stringify(bt)}`);
         }
-        return parser(result);
+        return parser(result, limits);
     }
 
     static assertNonEmptyString(value: unknown, context: string): string {

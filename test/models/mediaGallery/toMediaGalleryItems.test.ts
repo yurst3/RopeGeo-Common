@@ -146,6 +146,7 @@ describe('toMediaGalleryItem translators', () => {
             kind: TripReportMediaKind.Video,
             caption: 'Pool <deep> & cold',
             linkedFeature,
+            characterLimit: 200,
         });
         expect(media.toMediaGalleryItem()).toEqual(
             expect.objectContaining({
@@ -167,6 +168,7 @@ describe('toMediaGalleryItem translators', () => {
         const media = TripReportMediaItem.create({
             assetId: 'PHAsset-1',
             kind: TripReportMediaKind.Image,
+            characterLimit: 200,
         });
         expect(media.toMediaGalleryItem().captionHtml).toBeNull();
     });
@@ -176,13 +178,15 @@ describe('toMediaGalleryItem translators', () => {
             assetId: 'a',
             kind: TripReportMediaKind.Image,
             caption: 'One',
+            characterLimit: 200,
         });
         const second = TripReportMediaItem.create({
             assetId: 'b',
             kind: TripReportMediaKind.Video,
             caption: 'Two',
+            characterLimit: 200,
         });
-        const block = TripReportMediaBlock.createEmpty().withItemsAdded([first, second]);
+        const block = TripReportMediaBlock.createEmpty(200).withItemsAdded([first, second]);
         const items = block.toMediaGalleryItems();
         expect(items.map((item) => item.key)).toEqual([first.id, second.id]);
         expect(items.map((item) => item.assetId)).toEqual(['a', 'b']);

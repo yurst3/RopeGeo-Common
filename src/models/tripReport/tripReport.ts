@@ -21,6 +21,7 @@ import {
 } from './blocks/map/features/tripReportLineSegment';
 import { TripReportMarkerStyle } from './blocks/map/features/tripReportMarker';
 import { TripReportDates, type TripReportDatesJson } from './tripReportDates';
+import { assertTripReportCharacterLimit } from './tripReportCharacterLimit';
 
 /** Saved pages may be offline previews, so a linked page can be either kind. */
 export type TripReportPage = OnlinePagePreview | OfflinePagePreview;
@@ -38,6 +39,14 @@ export type TripReportLimits = {
     maxImages: number;
     /** Videos across every media block. Media blocks themselves are not capped. */
     maxVideos: number;
+    /** Soft cap for the report title. */
+    maxTitleCharacters: number;
+    /** Soft cap for a text block header. */
+    maxTextHeaderCharacters: number;
+    /** Soft cap for a text block body. */
+    maxTextBodyCharacters: number;
+    /** Soft cap for a media item caption. */
+    maxMediaCaptionCharacters: number;
 };
 
 /** Bump when the stored JSON shape changes in a way {@link TripReport.fromJSON} must handle. */
@@ -106,7 +115,34 @@ function parseLimits(limits: TripReportLimits): TripReportLimits {
         maxMapBlocks: assertPositiveInteger(limits.maxMapBlocks, 'TripReport.maxMapBlocks'),
         maxImages: assertPositiveInteger(limits.maxImages, 'TripReport.maxImages'),
         maxVideos: assertPositiveInteger(limits.maxVideos, 'TripReport.maxVideos'),
+        maxTitleCharacters: assertTripReportCharacterLimit(
+            limits.maxTitleCharacters,
+            'TripReport.maxTitleCharacters',
+        ),
+        maxTextHeaderCharacters: assertTripReportCharacterLimit(
+            limits.maxTextHeaderCharacters,
+            'TripReport.maxTextHeaderCharacters',
+        ),
+        maxTextBodyCharacters: assertTripReportCharacterLimit(
+            limits.maxTextBodyCharacters,
+            'TripReport.maxTextBodyCharacters',
+        ),
+        maxMediaCaptionCharacters: assertTripReportCharacterLimit(
+            limits.maxMediaCaptionCharacters,
+            'TripReport.maxMediaCaptionCharacters',
+        ),
     };
+}
+
+/** Puts the report's soft character caps onto a text or media block. Other blocks are unchanged. */
+function withReportCharacterLimits(block: TripReportBlock, limits: TripReportLimits): TripReportBlock {
+    if (block instanceof TripReportTextBlock) {
+        return block.withCharacterLimits(limits.maxTextHeaderCharacters, limits.maxTextBodyCharacters);
+    }
+    if (block instanceof TripReportMediaBlock) {
+        return block.withCaptionCharacterLimit(limits.maxMediaCaptionCharacters);
+    }
+    return block;
 }
 
 function countMedia(blocks: readonly TripReportBlock[]): { images: number; videos: number } {
@@ -245,6 +281,11 @@ export class TripReport {
     readonly maxMapBlocks: number;
     readonly maxImages: number;
     readonly maxVideos: number;
+    /** Soft cap for {@link title}. Not written to JSON. */
+    readonly titleCharacterLimit: number;
+    readonly textHeaderCharacterLimit: number;
+    readonly textBodyCharacterLimit: number;
+    readonly mediaCaptionCharacterLimit: number;
     private cachedFeatureLinkTargets?: ReadonlyMap<string, readonly TripReportLinkTarget[]>;
 
     constructor(
@@ -264,12 +305,26 @@ export class TripReport {
         this.title = title;
         this.dates = dates;
         this.relevantPages = relevantPages;
-        this.blocks = blocks;
+        this.blocks = blocks.map((block) => withReportCharacterLimits(block, parsedLimits));
         this.userAvatar = userAvatar;
         this.bannerAssetId = bannerAssetId;
         this.maxMapBlocks = parsedLimits.maxMapBlocks;
         this.maxImages = parsedLimits.maxImages;
         this.maxVideos = parsedLimits.maxVideos;
+        this.titleCharacterLimit = parsedLimits.maxTitleCharacters;
+        this.textHeaderCharacterLimit = parsedLimits.maxTextHeaderCharacters;
+        this.textBodyCharacterLimit = parsedLimits.maxTextBodyCharacters;
+        this.mediaCaptionCharacterLimit = parsedLimits.maxMediaCaptionCharacters;
+    }
+
+    /** Characters in {@link title} as typed, including spaces. */
+    get titleCharacterCount(): number {
+        return this.title.length;
+    }
+
+    /** Whether {@link title} is longer than {@link titleCharacterLimit}. Does not block saving. */
+    isOverCharacterLimit(): boolean {
+        return this.titleCharacterCount > this.titleCharacterLimit;
     }
 
     /** A new report authored by the signed-in user, whose profile details come from `author`. */
@@ -320,6 +375,10 @@ export class TripReport {
             maxMapBlocks: this.maxMapBlocks,
             maxImages: this.maxImages,
             maxVideos: this.maxVideos,
+            maxTitleCharacters: this.titleCharacterLimit,
+            maxTextHeaderCharacters: this.textHeaderCharacterLimit,
+            maxTextBodyCharacters: this.textBodyCharacterLimit,
+            maxMediaCaptionCharacters: this.mediaCaptionCharacterLimit,
         };
     }
 
@@ -781,7 +840,14 @@ export class TripReport {
         }
         const createdAt = new Date(json.createdAt);
         const legacy = json as TripReportJson & { bannerImage?: unknown };
-        const parsedBlocks = parseEach(json.blocks, (block) => TripReportBlock.fromResult(block));
+        const parsedLimits = parseLimits(limits);
+        const parsedBlocks = parseEach(json.blocks, (block) =>
+            TripReportBlock.fromResult(block, {
+                textHeaderCharacterLimit: parsedLimits.maxTextHeaderCharacters,
+                textBodyCharacterLimit: parsedLimits.maxTextBodyCharacters,
+                mediaCaptionCharacterLimit: parsedLimits.maxMediaCaptionCharacters,
+            }),
+        );
         return new TripReport(
             json.id,
             Number.isNaN(createdAt.getTime()) ? new Date() : createdAt,

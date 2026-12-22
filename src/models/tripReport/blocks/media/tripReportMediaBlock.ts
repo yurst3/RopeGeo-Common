@@ -1,13 +1,18 @@
 import type { MediaGalleryItem } from '../../../mediaGallery/mediaGalleryItem';
 import type { TripReportFeatureRef } from '../map/features/tripReportFeatureRef';
 import { createBlockId } from '../createBlockId';
-import { registerTripReportBlockParser, TripReportBlock } from '../tripReportBlock';
+import {
+    registerTripReportBlockParser,
+    TripReportBlock,
+    type TripReportBlockCharacterLimits,
+} from '../tripReportBlock';
 import { TripReportBlockType } from '../tripReportBlockType';
 import {
     TripReportMediaItem,
     type TripReportMediaItemJson,
     type TripReportMediaKind,
 } from './tripReportMediaItem';
+import { assertTripReportCharacterLimit } from '../../tripReportCharacterLimit';
 
 export type TripReportMediaBlockJson = {
     blockType: TripReportBlockType.Media;
@@ -23,6 +28,7 @@ type MediaBlockFields = {
     items: TripReportMediaItem[];
     autoLinkMapBlockId: string | undefined;
     autoLinkEnabled: boolean;
+    captionCharacterLimit: number;
 };
 
 /**
@@ -40,15 +46,22 @@ export class TripReportMediaBlock extends TripReportBlock {
     readonly autoLinkMapBlockId?: string;
     /** True only while auto-linking is on; always false when there is no target map. */
     readonly autoLinkEnabled: boolean;
+    /** Soft cap applied to every item caption. Not written to JSON. */
+    readonly captionCharacterLimit: number;
 
     constructor(
         id: string,
+        captionCharacterLimit: number,
         items: TripReportMediaItem[] = [],
         autoLinkMapBlockId?: string,
         autoLinkEnabled = false,
     ) {
         super(id);
-        this.items = items;
+        this.captionCharacterLimit = assertTripReportCharacterLimit(
+            captionCharacterLimit,
+            'TripReportMediaBlock.captionCharacterLimit',
+        );
+        this.items = items.map((item) => item.withCharacterLimit(this.captionCharacterLimit));
         const target =
             typeof autoLinkMapBlockId === 'string' && autoLinkMapBlockId.trim().length > 0
                 ? autoLinkMapBlockId
@@ -57,17 +70,27 @@ export class TripReportMediaBlock extends TripReportBlock {
         this.autoLinkEnabled = target !== undefined && autoLinkEnabled;
     }
 
-    static createEmpty(): TripReportMediaBlock {
-        return new TripReportMediaBlock(createBlockId(TripReportBlockType.Media));
+    static createEmpty(captionCharacterLimit: number): TripReportMediaBlock {
+        return new TripReportMediaBlock(createBlockId(TripReportBlockType.Media), captionCharacterLimit);
     }
 
     private copy(changes: Partial<MediaBlockFields>): TripReportMediaBlock {
         return new TripReportMediaBlock(
             this.id,
+            changes.captionCharacterLimit ?? this.captionCharacterLimit,
             changes.items ?? this.items,
             'autoLinkMapBlockId' in changes ? changes.autoLinkMapBlockId : this.autoLinkMapBlockId,
             changes.autoLinkEnabled ?? this.autoLinkEnabled,
         );
+    }
+
+    /** Applies the app's soft caption cap to this block and its items. Same limit returns this block. */
+    withCaptionCharacterLimit(captionCharacterLimit: number): TripReportMediaBlock {
+        if (captionCharacterLimit === this.captionCharacterLimit) {
+            const stamped = this.items.every((item) => item.characterLimit === captionCharacterLimit);
+            if (stamped) return this;
+        }
+        return this.copy({ captionCharacterLimit });
     }
 
     /**
@@ -126,6 +149,7 @@ export class TripReportMediaBlock extends TripReportBlock {
                       itemId,
                       item.assetId,
                       item.kind,
+                      this.captionCharacterLimit,
                       item.caption,
                       item.linkedFeature,
                   );
@@ -240,7 +264,7 @@ export class TripReportMediaBlock extends TripReportBlock {
      * them than a report's current image or video cap; the report enforces that cap when items
      * are added.
      */
-    static fromResult(result: unknown): TripReportMediaBlock {
+    static fromResult(result: unknown, limits: TripReportBlockCharacterLimits): TripReportMediaBlock {
         const r = TripReportBlock.assertBlockType(result, TripReportBlockType.Media, 'TripReportMediaBlock');
         const id = TripReportBlock.assertNonEmptyString(r.id, 'TripReportMediaBlock.id');
         const rawItems = r.items;
@@ -249,8 +273,15 @@ export class TripReportMediaBlock extends TripReportBlock {
                 ? r.autoLinkMapBlockId
                 : undefined;
         const autoLinkEnabled = r.autoLinkEnabled === true;
+        const captionCharacterLimit = limits.mediaCaptionCharacterLimit;
         if (rawItems === undefined || rawItems === null) {
-            return new TripReportMediaBlock(id, [], autoLinkMapBlockId, autoLinkEnabled);
+            return new TripReportMediaBlock(
+                id,
+                captionCharacterLimit,
+                [],
+                autoLinkMapBlockId,
+                autoLinkEnabled,
+            );
         }
         if (!Array.isArray(rawItems)) {
             throw new Error('TripReportMediaBlock.items must be an array');
@@ -258,13 +289,26 @@ export class TripReportMediaBlock extends TripReportBlock {
         const items: TripReportMediaItem[] = [];
         for (const entry of rawItems) {
             try {
-                items.push(TripReportMediaItem.fromJSON(entry as TripReportMediaItemJson));
+                items.push(
+                    TripReportMediaItem.fromJSON(
+                        entry as TripReportMediaItemJson,
+                        captionCharacterLimit,
+                    ),
+                );
             } catch (error) {
                 console.warn('[TripReportMediaBlock] skipped invalid media item', error);
             }
         }
-        return new TripReportMediaBlock(id, items, autoLinkMapBlockId, autoLinkEnabled);
+        return new TripReportMediaBlock(
+            id,
+            captionCharacterLimit,
+            items,
+            autoLinkMapBlockId,
+            autoLinkEnabled,
+        );
     }
 }
 
-registerTripReportBlockParser(TripReportBlockType.Media, (res) => TripReportMediaBlock.fromResult(res));
+registerTripReportBlockParser(TripReportBlockType.Media, (res, limits) =>
+    TripReportMediaBlock.fromResult(res, limits),
+);

@@ -7,13 +7,20 @@ import {
     TripReportMediaKind,
 } from '../../../../../src/models';
 
+const CAPTION_LIMIT = 200;
+const BLOCK_LIMITS = {
+    textHeaderCharacterLimit: 60,
+    textBodyCharacterLimit: 2000,
+    mediaCaptionCharacterLimit: CAPTION_LIMIT,
+};
+
 function item(assetId: string, kind: TripReportMediaKind = TripReportMediaKind.Image): TripReportMediaItem {
-    return TripReportMediaItem.create({ assetId, kind });
+    return TripReportMediaItem.create({ assetId, kind, characterLimit: CAPTION_LIMIT });
 }
 
 describe('TripReportMediaBlock', () => {
     it('is a TripReportBlock with the media block type', () => {
-        const block = TripReportMediaBlock.createEmpty();
+        const block = TripReportMediaBlock.createEmpty(CAPTION_LIMIT);
         expect(block).toBeInstanceOf(TripReportBlock);
         expect(block.blockType).toBe(TripReportBlockType.Media);
         expect(block.id).toMatch(/^media-/);
@@ -22,7 +29,7 @@ describe('TripReportMediaBlock', () => {
 
     it('round-trips through JSON', () => {
         const media = item('asset-1').withCaption('Pool');
-        const block = TripReportMediaBlock.createEmpty().withItemAdded(media);
+        const block = TripReportMediaBlock.createEmpty(CAPTION_LIMIT).withItemAdded(media);
         const json = JSON.parse(JSON.stringify(block.toJSON()));
         expect(json).toEqual({
             blockType: 'media',
@@ -30,12 +37,12 @@ describe('TripReportMediaBlock', () => {
             items: [media.toJSON()],
         });
         expect(json).not.toHaveProperty('maxItems');
-        expect(TripReportMediaBlock.fromResult(json)).toEqual(block);
-        expect(TripReportBlock.fromResult(json)).toEqual(block);
+        expect(TripReportMediaBlock.fromResult(json, BLOCK_LIMITS)).toEqual(block);
+        expect(TripReportBlock.fromResult(json, BLOCK_LIMITS)).toEqual(block);
     });
 
     it('appends every item', () => {
-        const block = TripReportMediaBlock.createEmpty()
+        const block = TripReportMediaBlock.createEmpty(CAPTION_LIMIT)
             .withItemAdded(item('a'))
             .withItemAdded(item('b'))
             .withItemsAdded([item('c'), item('d')]);
@@ -44,22 +51,25 @@ describe('TripReportMediaBlock', () => {
     });
 
     it('reads older JSON that still includes maxItems without truncating', () => {
-        const block = TripReportMediaBlock.fromResult({
-            blockType: 'media',
-            id: 'media-1',
-            maxItems: 1,
-            items: [
-                { id: 'i1', assetId: 'a', kind: 'image', caption: '' },
-                { id: 'i2', assetId: 'b', kind: 'video', caption: '' },
-            ],
-        });
+        const block = TripReportMediaBlock.fromResult(
+            {
+                blockType: 'media',
+                id: 'media-1',
+                maxItems: 1,
+                items: [
+                    { id: 'i1', assetId: 'a', kind: 'image', caption: '' },
+                    { id: 'i2', assetId: 'b', kind: 'video', caption: '' },
+                ],
+            },
+            BLOCK_LIMITS,
+        );
         expect(block.items.map((entry) => entry.assetId)).toEqual(['a', 'b']);
         expect(block.toJSON()).not.toHaveProperty('maxItems');
     });
 
     it('updates captions and replaces assets', () => {
         const media = item('old');
-        const block = TripReportMediaBlock.createEmpty()
+        const block = TripReportMediaBlock.createEmpty(CAPTION_LIMIT)
             .withItemAdded(media)
             .withItemCaption(media.id, 'New caption')
             .withItemAsset(media.id, 'fresh', TripReportMediaKind.Video);
@@ -76,8 +86,9 @@ describe('TripReportMediaBlock', () => {
             assetId: 'b2',
             kind: TripReportMediaKind.Image,
             caption: 'Replaced',
+            characterLimit: CAPTION_LIMIT,
         });
-        const block = TripReportMediaBlock.createEmpty()
+        const block = TripReportMediaBlock.createEmpty(CAPTION_LIMIT)
             .withItemAdded(a)
             .withItemAdded(b)
             .withItemReplaced(b.id, replacement)
@@ -92,7 +103,7 @@ describe('TripReportMediaBlock', () => {
         const a = item('a');
         const b = item('b');
         const c = item('c');
-        const block = TripReportMediaBlock.createEmpty()
+        const block = TripReportMediaBlock.createEmpty(CAPTION_LIMIT)
             .withItemAdded(a)
             .withItemAdded(b)
             .withItemAdded(c);
@@ -113,26 +124,49 @@ describe('TripReportMediaBlock', () => {
 
     it('skips malformed items when parsing', () => {
         const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
-        const block = TripReportMediaBlock.fromResult({
-            blockType: 'media',
-            id: 'media-1',
-            items: [
-                { id: 'ok', assetId: 'a1', kind: 'image', caption: '' },
-                { id: '', assetId: 'bad', kind: 'image', caption: '' },
-            ],
-        });
+        const block = TripReportMediaBlock.fromResult(
+            {
+                blockType: 'media',
+                id: 'media-1',
+                items: [
+                    { id: 'ok', assetId: 'a1', kind: 'image', caption: '' },
+                    { id: '', assetId: 'bad', kind: 'image', caption: '' },
+                ],
+            },
+            BLOCK_LIMITS,
+        );
         warn.mockRestore();
         expect(block.items).toHaveLength(1);
         expect(block.items[0].assetId).toBe('a1');
     });
 
     it('rejects invalid payloads', () => {
-        expect(TripReportMediaBlock.fromResult({ blockType: 'media', id: 'm1' }).items).toEqual([]);
-        expect(() => TripReportMediaBlock.fromResult({ blockType: 'media', id: 'm1', items: {} })).toThrow(
-            'TripReportMediaBlock.items must be an array',
-        );
-        expect(() => TripReportMediaBlock.fromResult({ blockType: 'text', id: 'm1' })).toThrow(
+        expect(TripReportMediaBlock.fromResult({ blockType: 'media', id: 'm1' }, BLOCK_LIMITS).items).toEqual([]);
+        expect(() =>
+            TripReportMediaBlock.fromResult({ blockType: 'media', id: 'm1', items: {} }, BLOCK_LIMITS),
+        ).toThrow('TripReportMediaBlock.items must be an array');
+        expect(() => TripReportMediaBlock.fromResult({ blockType: 'text', id: 'm1' }, BLOCK_LIMITS)).toThrow(
             'TripReportMediaBlock.blockType must be "media"',
         );
+    });
+
+    it('stamps the caption character limit onto items and keeps a soft overflow', () => {
+        const media = TripReportMediaItem.create({
+            assetId: 'asset-1',
+            kind: TripReportMediaKind.Image,
+            caption: 'Overflow',
+            characterLimit: CAPTION_LIMIT,
+        });
+        const block = TripReportMediaBlock.createEmpty(4).withItemAdded(media);
+        expect(block.captionCharacterLimit).toBe(4);
+        expect(block.items[0].characterLimit).toBe(4);
+        expect(block.items[0].characterCount).toBe(8);
+        expect(block.items[0].isOverCharacterLimit()).toBe(true);
+        expect(block.withItemCaption(media.id, 'Still too long').items[0].characterLimit).toBe(4);
+        expect(block.toJSON()).not.toHaveProperty('captionCharacterLimit');
+        expect(
+            TripReportMediaBlock.fromResult(block.toJSON(), { ...BLOCK_LIMITS, mediaCaptionCharacterLimit: 4 })
+                .items[0].characterLimit,
+        ).toBe(4);
     });
 });

@@ -16,10 +16,28 @@ import {
 } from '../../../src/models';
 
 const AUTHOR = { name: 'Ethan', badgeRank: 'gold' as const, badgeIcon: 'tripReport' as const };
-const LIMITS: TripReportLimits = { maxMapBlocks: 3, maxImages: 4, maxVideos: 2 };
+const LIMITS: TripReportLimits = {
+    maxMapBlocks: 3,
+    maxImages: 4,
+    maxVideos: 2,
+    maxTitleCharacters: 80,
+    maxTextHeaderCharacters: 60,
+    maxTextBodyCharacters: 2000,
+    maxMediaCaptionCharacters: 200,
+};
+
+const BLOCK_LIMITS = {
+    textHeaderCharacterLimit: LIMITS.maxTextHeaderCharacters,
+    textBodyCharacterLimit: LIMITS.maxTextBodyCharacters,
+    mediaCaptionCharacterLimit: LIMITS.maxMediaCaptionCharacters,
+};
 
 function image(assetId: string): TripReportMediaItem {
-    return TripReportMediaItem.create({ assetId, kind: TripReportMediaKind.Image });
+    return TripReportMediaItem.create({
+        assetId,
+        kind: TripReportMediaKind.Image,
+        characterLimit: LIMITS.maxMediaCaptionCharacters,
+    });
 }
 
 type Fixture = {
@@ -36,9 +54,12 @@ type Fixture = {
 function fixture(): Fixture {
     const withMarker = TripReportMapBlock.createEmpty(10).withMarkerAdded([-109.5, 38.5]);
     const map = withMarker.block.withWaypointAppendedToActive([-109.4, 38.4]);
-    const text = TripReportTextBlock.createEmpty().withBody('Look here');
+    const text = TripReportTextBlock.createEmpty(
+        LIMITS.maxTextHeaderCharacters,
+        LIMITS.maxTextBodyCharacters,
+    ).withBody('Look here');
     const item = image('a1');
-    const media = TripReportMediaBlock.createEmpty().withItemAdded(item);
+    const media = TripReportMediaBlock.createEmpty(LIMITS.maxMediaCaptionCharacters).withItemAdded(item);
     const report = TripReport.createDraft(AUTHOR, LIMITS)
         .withBlockAdded(map)
         .withBlockAdded(text)
@@ -78,7 +99,10 @@ describe('links on text blocks and media items', () => {
     const ref = new TripReportFeatureRef('map-1', 'marker-1');
 
     it('keeps the link through header, body, caption, and asset changes', () => {
-        const text = TripReportTextBlock.createEmpty().withLinkedFeature(ref);
+        const text = TripReportTextBlock.createEmpty(
+            LIMITS.maxTextHeaderCharacters,
+            LIMITS.maxTextBodyCharacters,
+        ).withLinkedFeature(ref);
         expect(text.withHeader('H').withBody('B').linkedFeature).toBe(ref);
 
         const item = image('a').withLinkedFeature(ref);
@@ -87,7 +111,10 @@ describe('links on text blocks and media items', () => {
     });
 
     it('sets, replaces, and clears links, returning the same instance for no-ops', () => {
-        const text = TripReportTextBlock.createEmpty();
+        const text = TripReportTextBlock.createEmpty(
+            LIMITS.maxTextHeaderCharacters,
+            LIMITS.maxTextBodyCharacters,
+        );
         expect(text.withLinkedFeature(undefined)).toBe(text);
         const linkedText = text.withLinkedFeature(ref);
         expect(linkedText.withLinkedFeature(new TripReportFeatureRef('map-1', 'marker-1'))).toBe(linkedText);
@@ -95,29 +122,57 @@ describe('links on text blocks and media items', () => {
     });
 
     it('round-trips through JSON and reads a malformed link as unlinked', () => {
-        const text = TripReportTextBlock.createEmpty().withLinkedFeature(ref);
-        expect(TripReportTextBlock.fromResult(text.toJSON()).linkedFeature?.equals(ref)).toBe(true);
+        const text = TripReportTextBlock.createEmpty(
+            LIMITS.maxTextHeaderCharacters,
+            LIMITS.maxTextBodyCharacters,
+        ).withLinkedFeature(ref);
+        expect(
+            TripReportTextBlock.fromResult(text.toJSON(), BLOCK_LIMITS).linkedFeature?.equals(ref),
+        ).toBe(true);
         const item = image('a').withLinkedFeature(ref);
-        expect(TripReportMediaItem.fromJSON(item.toJSON()).linkedFeature?.equals(ref)).toBe(true);
+        expect(
+            TripReportMediaItem.fromJSON(item.toJSON(), LIMITS.maxMediaCaptionCharacters).linkedFeature?.equals(
+                ref,
+            ),
+        ).toBe(true);
 
         const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
-        expect(TripReportTextBlock.fromResult({ ...text.toJSON(), linkedFeature: 5 }).linkedFeature).toBeUndefined();
         expect(
-            TripReportMediaItem.fromJSON({ ...item.toJSON(), linkedFeature: { mapBlockId: '' } as never })
-                .linkedFeature,
+            TripReportTextBlock.fromResult({ ...text.toJSON(), linkedFeature: 5 }, BLOCK_LIMITS).linkedFeature,
+        ).toBeUndefined();
+        expect(
+            TripReportMediaItem.fromJSON(
+                { ...item.toJSON(), linkedFeature: { mapBlockId: '' } as never },
+                LIMITS.maxMediaCaptionCharacters,
+            ).linkedFeature,
         ).toBeUndefined();
         warn.mockRestore();
-        expect(TripReportTextBlock.createEmpty().toJSON()).not.toHaveProperty('linkedFeature');
+        expect(
+            TripReportTextBlock.createEmpty(
+                LIMITS.maxTextHeaderCharacters,
+                LIMITS.maxTextBodyCharacters,
+            ).toJSON(),
+        ).not.toHaveProperty('linkedFeature');
     });
 
     it('links a media item by id through the block and keeps the link when replaced', () => {
         const item = image('a');
-        const block = TripReportMediaBlock.createEmpty().withItemAdded(item);
+        const block = TripReportMediaBlock.createEmpty(LIMITS.maxMediaCaptionCharacters).withItemAdded(item);
         const next = block.withItemLinkedFeature(item.id, ref);
         expect(next.items[0]!.linkedFeature).toBe(ref);
         expect(block.withItemLinkedFeature('missing', ref)).toBe(block);
         expect(next.withItemLinkedFeature(item.id, ref)).toBe(next);
-        const replaced = next.withItemReplaced(item.id, new TripReportMediaItem('other', 'b', TripReportMediaKind.Image, '', ref));
+        const replaced = next.withItemReplaced(
+            item.id,
+            new TripReportMediaItem(
+                'other',
+                'b',
+                TripReportMediaKind.Image,
+                LIMITS.maxMediaCaptionCharacters,
+                '',
+                ref,
+            ),
+        );
         expect(replaced.items[0]!.id).toBe(item.id);
         expect(replaced.items[0]!.linkedFeature).toBe(ref);
     });
@@ -125,7 +180,9 @@ describe('links on text blocks and media items', () => {
 
 describe('media block auto-link', () => {
     it('keeps the target when switched off and clears both with the target', () => {
-        const block = TripReportMediaBlock.createEmpty().withAutoLinkMapBlockId('map-1');
+        const block = TripReportMediaBlock.createEmpty(LIMITS.maxMediaCaptionCharacters).withAutoLinkMapBlockId(
+            'map-1',
+        );
         expect(block.autoLinkEnabled).toBe(false);
         const on = block.withAutoLinkEnabled(true);
         expect(on.autoLinkEnabled).toBe(true);
@@ -139,30 +196,37 @@ describe('media block auto-link', () => {
     });
 
     it('cannot be turned on without a target and normalizes enabled-without-target to off', () => {
-        const block = TripReportMediaBlock.createEmpty();
+        const block = TripReportMediaBlock.createEmpty(LIMITS.maxMediaCaptionCharacters);
         expect(block.withAutoLinkEnabled(true)).toBe(block);
-        expect(new TripReportMediaBlock('m', [], undefined, true).autoLinkEnabled).toBe(false);
-        expect(TripReportMediaBlock.fromResult({ blockType: 'media', id: 'm', autoLinkEnabled: true }).autoLinkEnabled).toBe(false);
+        expect(
+            new TripReportMediaBlock('m', LIMITS.maxMediaCaptionCharacters, [], undefined, true).autoLinkEnabled,
+        ).toBe(false);
+        expect(
+            TripReportMediaBlock.fromResult(
+                { blockType: 'media', id: 'm', autoLinkEnabled: true },
+                BLOCK_LIMITS,
+            ).autoLinkEnabled,
+        ).toBe(false);
     });
 
     it('survives item edits and round-trips through JSON; old saves read as off', () => {
         const item = image('a');
-        const block = TripReportMediaBlock.createEmpty()
+        const block = TripReportMediaBlock.createEmpty(LIMITS.maxMediaCaptionCharacters)
             .withItemAdded(item)
             .withAutoLinkMapBlockId('map-1')
             .withAutoLinkEnabled(true)
             .withItemCaption(item.id, 'hi');
         expect(block.autoLinkEnabled).toBe(true);
-        const restored = TripReportMediaBlock.fromResult(block.toJSON());
+        const restored = TripReportMediaBlock.fromResult(block.toJSON(), BLOCK_LIMITS);
         expect(restored.autoLinkMapBlockId).toBe('map-1');
         expect(restored.autoLinkEnabled).toBe(true);
 
         const off = block.withAutoLinkEnabled(false);
-        const offRestored = TripReportMediaBlock.fromResult(off.toJSON());
+        const offRestored = TripReportMediaBlock.fromResult(off.toJSON(), BLOCK_LIMITS);
         expect(offRestored.autoLinkMapBlockId).toBe('map-1');
         expect(offRestored.autoLinkEnabled).toBe(false);
 
-        const old = TripReportMediaBlock.fromResult({ blockType: 'media', id: 'm', items: [] });
+        const old = TripReportMediaBlock.fromResult({ blockType: 'media', id: 'm', items: [] }, BLOCK_LIMITS);
         expect(old.autoLinkMapBlockId).toBeUndefined();
         expect(old.autoLinkEnabled).toBe(false);
         expect(old.toJSON()).not.toHaveProperty('autoLinkMapBlockId');
@@ -401,7 +465,10 @@ describe('undo restores links', () => {
     it('loses stored links when the entry falls off the undo stack', () => {
         const f = fixture();
         const small = TripReportMapBlock.createEmpty(1).withMarkerAdded([-109.5, 38.5]);
-        const text = TripReportTextBlock.createEmpty();
+        const text = TripReportTextBlock.createEmpty(
+            LIMITS.maxTextHeaderCharacters,
+            LIMITS.maxTextBodyCharacters,
+        );
         const report = TripReport.createDraft(AUTHOR, LIMITS).withBlockAdded(small.block).withBlockAdded(text);
         const ref = new TripReportFeatureRef(small.block.id, small.marker.id);
         const removed = report
@@ -420,7 +487,7 @@ describe('withMediaItemsAddedWithLocations', () => {
 
     function autoFixture(enabled = true) {
         const map = TripReportMapBlock.createEmpty(10);
-        const media = TripReportMediaBlock.createEmpty()
+        const media = TripReportMediaBlock.createEmpty(LIMITS.maxMediaCaptionCharacters)
             .withAutoLinkMapBlockId(map.id)
             .withAutoLinkEnabled(enabled);
         const report = TripReport.createDraft(AUTHOR, LIMITS).withBlockAdded(map).withBlockAdded(media);
@@ -494,7 +561,7 @@ describe('withMediaItemsAddedWithLocations', () => {
         expect(mediaBlock(offResult, off.mediaId).items[0]!.linkedFeature).toBeUndefined();
 
         const gone = autoFixture().report.withBlockRemoved(off.mapId);
-        const media = TripReportMediaBlock.createEmpty();
+        const media = TripReportMediaBlock.createEmpty(LIMITS.maxMediaCaptionCharacters);
         const noMap = gone.withBlockAdded(media).withMediaItemsAddedWithLocations(media.id, [image('a')], [[-1, 1]], OPTIONS);
         expect(mediaBlock(noMap, media.id).items).toHaveLength(1);
     });
