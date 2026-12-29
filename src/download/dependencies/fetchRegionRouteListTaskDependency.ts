@@ -1,4 +1,4 @@
-import { RoutesParams } from '../../models/api/params/routesParams';
+import { RoutesParams } from '../../models/api/webscraper/params/routesParams';
 import type { DownloadTaskDependency } from '../types';
 
 export class FetchRegionRouteListTaskDependency implements DownloadTaskDependency {

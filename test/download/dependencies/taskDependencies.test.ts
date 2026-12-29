@@ -1,7 +1,7 @@
 import { describe, it, expect } from '@jest/globals';
 import { MiniMapType } from '../../../src/models/minimap/abstract/miniMapType';
 import { Bounds } from '../../../src/models/minimap/bounds';
-import { RoutesParams } from '../../../src/models/api/params/routesParams';
+import { RoutesParams } from '../../../src/models/api/webscraper/params/routesParams';
 import { PageDataSource } from '../../../src/models/pageDataSource';
 import { PageViewType } from '../../../src/models/pageViews/pageViewType';
 import { FetchPageJsonTaskDependency } from '../../../src/download/dependencies/fetchPageJsonTaskDependency';

@@ -1,7 +1,7 @@
 import './api/results/registerAllResultParsers';
 import './difficulty/registerDifficultyRatingParsers';
 import './filters/registerDifficultyFilterOptionsParsers';
-import './api/params/registerDifficultyParamsParsers';
+import './api/webscraper/params/registerDifficultyParamsParsers';
 import './betaSections/registerBetaSectionParsers';
 import './previews/registerPreviewParsers';
 import './minimap/registerMiniMapParsers';
@@ -56,7 +56,7 @@ export {
     registerDifficultyParamsQueryInference,
     registerDifficultyParamsQueryParser,
     isDifficultyParamsActive,
-} from './api/params/difficultyParams';
+} from './api/webscraper/params/difficultyParams';
 export {
     AcaDifficultyParams,
     Q_DIFFICULTY_TYPE,
@@ -64,7 +64,7 @@ export {
     Q_ACA_WATER,
     Q_ACA_TIME,
     Q_ACA_RISK,
-} from './api/params/acaDifficultyParams';
+} from './api/webscraper/params/acaDifficultyParams';
 export {
     DifficultyFilterOptions,
     registerDifficultyFilterOptionsParser,
@@ -88,9 +88,9 @@ export { OnlinePagePreview } from './previews/onlinePagePreview';
 export { OfflinePagePreview } from './previews/offlinePagePreview';
 export { RegionPreview } from './previews/regionPreview';
 export { Route, RouteGeoJsonFeature, RouteType } from './routes/route';
-export { RoutesGeojson } from './api/results/routeGeojson';
-export { RouteResult } from './api/results/routeResult';
-export { RoutesParams } from './api/params/routesParams';
+export { RoutesGeojson } from './api/webscraper/results/routeGeojson';
+export { RouteResult } from './api/webscraper/results/routeResult';
+export { RoutesParams } from './api/webscraper/params/routesParams';
 export { BetaSectionImage } from './betaSections/betaSectionImage';
 export { escapeHtml, plainTextToCaptionHtml } from './mediaGallery/escapeHtml';
 export {
@@ -144,8 +144,8 @@ export { OnlineRegionMiniMap } from './minimap/concrete/onlineRegionMiniMap';
 export { OfflineRegionMiniMap } from './minimap/concrete/offlineRegionMiniMap';
 export { OnlineCenteredRegionMiniMap } from './minimap/concrete/onlineCenteredRegionMiniMap';
 export { OfflineCenteredRegionMiniMap } from './minimap/concrete/offlineCenteredRegionMiniMap';
-export { RopewikiPageView } from './api/endpoints/ropewikiPageView';
-export { RopewikiPageViewResult } from './api/results/ropewikiPageViewResult';
+export { RopewikiPageView } from './api/webscraper/endpoints/ropewikiPageView';
+export { RopewikiPageViewResult } from './api/webscraper/results/ropewikiPageViewResult';
 export { PageViewType } from './pageViews/pageViewType';
 export { PageView } from './pageViews/pageView';
 export { RopewikiPageView as BaseRopewikiPageView } from './pageViews/ropewikiPageView';
@@ -196,7 +196,7 @@ export type {
 } from './measurements/timeMeasurement';
 export { LinkPreview } from './linkPreview/linkPreview';
 export { LinkPreviewImage } from './linkPreview/linkPreviewImage';
-export { RopewikiPageLinkPreviewResult } from './api/results/ropewikiPageLinkPreviewResult';
+export { RopewikiPageLinkPreviewResult } from './api/webscraper/results/ropewikiPageLinkPreviewResult';
 export type RopewikiImageView = import('./betaSections/betaSectionImage').BetaSectionImage;
 export type RopewikiBetaSectionView = import('./betaSections/betaSection').BetaSection;
 export { Cursor, CursorType } from './api/params/cursors/cursor';
@@ -215,25 +215,25 @@ export {
     PaginationResultType,
     registerPaginationParser,
 } from './api/results/paginationResults';
-export { MapDataTileKeysResults } from './api/results/mapDataTileKeysResults';
-export { SearchCursor } from './api/params/cursors/searchCursor';
-export type { SearchCursorType } from './api/params/cursors/searchCursor';
-export { SearchParams } from './api/params/searchParams';
-export type { SearchOrder, SearchParamsPosition } from './api/params/searchParams';
-export { SearchResults } from './api/results/searchResults';
-export { RopewikiRegionView } from './api/endpoints/ropewikiRegionView';
-export { RopewikiRegionViewResult } from './api/results/ropewikiRegionViewResult';
-export { RegionPreviewsCursor } from './api/params/cursors/regionPreviewsCursor';
-export { RopewikiRegionPreviewsParams } from './api/params/ropewikiRegionPreviewsParams';
-export { RopewikiRegionPreviewsResult } from './api/results/ropewikiRegionPreviewsResult';
-export { RegionImagesCursor } from './api/params/cursors/regionImagesCursor';
-export { RopewikiRegionImageView } from './api/endpoints/ropewikiRegionImageView';
-export type { RopewikiRegionImageViewRow } from './api/endpoints/ropewikiRegionImageView';
-export { RopewikiRegionImagesParams } from './api/params/ropewikiRegionImagesParams';
-export { RopewikiRegionImagesResult } from './api/results/ropewikiRegionImagesResult';
-export { RoutePreviewResult } from './api/results/routePreviewResult';
-export { PagePreviewsParams } from './api/params/pagePreviewsParams';
-export { PagePreviewsResult } from './api/results/pagePreviewsResult';
+export { MapDataTileKeysResults } from './api/webscraper/results/mapDataTileKeysResults';
+export { SearchCursor } from './api/webscraper/params/cursors/searchCursor';
+export type { SearchCursorType } from './api/webscraper/params/cursors/searchCursor';
+export { SearchParams } from './api/webscraper/params/searchParams';
+export type { SearchOrder, SearchParamsPosition } from './api/webscraper/params/searchParams';
+export { SearchResults } from './api/webscraper/results/searchResults';
+export { RopewikiRegionView } from './api/webscraper/endpoints/ropewikiRegionView';
+export { RopewikiRegionViewResult } from './api/webscraper/results/ropewikiRegionViewResult';
+export { RegionPreviewsCursor } from './api/webscraper/params/cursors/regionPreviewsCursor';
+export { RopewikiRegionPreviewsParams } from './api/webscraper/params/ropewikiRegionPreviewsParams';
+export { RopewikiRegionPreviewsResult } from './api/webscraper/results/ropewikiRegionPreviewsResult';
+export { RegionImagesCursor } from './api/webscraper/params/cursors/regionImagesCursor';
+export { RopewikiRegionImageView } from './api/webscraper/endpoints/ropewikiRegionImageView';
+export type { RopewikiRegionImageViewRow } from './api/webscraper/endpoints/ropewikiRegionImageView';
+export { RopewikiRegionImagesParams } from './api/webscraper/params/ropewikiRegionImagesParams';
+export { RopewikiRegionImagesResult } from './api/webscraper/results/ropewikiRegionImagesResult';
+export { RoutePreviewResult } from './api/webscraper/results/routePreviewResult';
+export { PagePreviewsParams } from './api/webscraper/params/pagePreviewsParams';
+export { PagePreviewsResult } from './api/webscraper/results/pagePreviewsResult';
 export { ImageVersion, VERSION_FORMAT, ImageVersions } from './mobile/imageVersions';
 export {
     SavedPage,
@@ -464,8 +464,124 @@ export {
 } from './tripReport/blocks/map/features/tripReportPolygon';
 export {
     UserAvatar,
+    type BadgeBorder,
     type UserAvatarBadgeIcon,
     type UserAvatarBadgeRank,
     type UserAvatarFields,
     type UserAvatarJson,
 } from './tripReport/userAvatar';
+export {
+    Role,
+    ROLES,
+    Scope,
+    SCOPES,
+    ROLE_CLAIM,
+    ROLE_UI,
+    SCOPE_UI,
+    isRole,
+    parseRole,
+    isScope,
+    parseScope,
+    scopesForRole,
+    roleHasScope,
+    type CatalogUiStrings,
+} from './auth/roles';
+export {
+    Badge,
+    parseBadgeBorder,
+    parseBadgeIcon,
+    parseUnlockCount,
+    type BadgeJson,
+} from './badges/badge';
+export {
+    BadgeId,
+    BADGES,
+    BADGE_IDS,
+    SelectedBadgeId,
+    BADGE_CATALOG,
+    isBadgeId,
+    parseBadgeId,
+    isSelectedBadgeId,
+    parseSelectedBadgeId,
+    badgeCatalogEntry,
+    badgeBorderForSelected,
+    badgeIconForSelected,
+    earnedBadges,
+} from './badges/badges';
+export {
+    BadgeProgress,
+    badgeProgressesForCount,
+    progressForBadgeCount,
+    type BadgeProgressJson,
+} from './badges/badgeProgress';
+export {
+    PRONOUN_OPTIONS,
+    isPronouns,
+    parsePronouns,
+    type Pronouns,
+} from './user/pronouns';
+export {
+    UserPreview,
+    DELETED_USER_DISPLAY_NAME,
+    type UserPreviewJson,
+} from './user/userPreview';
+export { User, type UserJson } from './user/user';
+export { AccountInfo, type AccountInfoJson } from './user/accountInfo';
+export { AdminUser, type AdminUserJson } from './user/adminUser';
+export {
+    LoginProvider,
+    LOGIN_PROVIDERS,
+    SOCIAL_LOGIN_PROVIDERS,
+    isLoginProvider,
+    parseLoginProvider,
+    isSocialLoginProvider,
+    parseSocialLoginProvider,
+} from './auth/loginProvider';
+export {
+    PASSWORD_MIN_LENGTH,
+    parseEmail,
+    parsePassword,
+    parseConfirmationCode,
+    parseCognitoSub,
+    parseNonEmptyString,
+} from './auth/fieldValidation';
+export { AuthSession, type AuthSessionJson } from './auth/authSession';
+export {
+    AuthIdTokenClaims,
+    decodeJwtPayload,
+    type AuthIdTokenClaimsJson,
+} from './auth/authIdTokenClaims';
+export { ApiErrorBody, type ApiErrorBodyJson } from './api/results/apiErrorBody';
+export { SignUpParams } from './api/auth/params/signUpParams';
+export { ConfirmSignUpParams } from './api/auth/params/confirmSignUpParams';
+export { EmailParams } from './api/auth/params/emailParams';
+export { LoginParams } from './api/auth/params/loginParams';
+export { RefreshTokenParams } from './api/auth/params/refreshTokenParams';
+export { SocialTokenParams } from './api/auth/params/socialTokenParams';
+export { ConfirmForgotPasswordParams } from './api/auth/params/confirmForgotPasswordParams';
+export { UpdateProfileParams } from './api/auth/params/updateProfileParams';
+export { UpdateDisplayNameParams } from './api/auth/params/updateDisplayNameParams';
+export { SelectBadgeParams } from './api/auth/params/selectBadgeParams';
+export { UserIdPathParams } from './api/auth/params/userIdPathParams';
+export { AssignRoleParams } from './api/auth/params/assignRoleParams';
+export { AdminUpdateUserParams } from './api/auth/params/adminUpdateUserParams';
+export { TripReportCountParams } from './api/auth/params/tripReportCountParams';
+export { UserSearchCursor } from './api/auth/params/cursors/userSearchCursor';
+export { SearchUsersParams } from './api/auth/params/searchUsersParams';
+export { AuthSessionResult } from './api/auth/results/authSessionResult';
+export {
+    CodeDelivery,
+    CodeDeliveryResult,
+    CodeDeliveryMedium,
+    type CodeDeliveryJson,
+} from './api/auth/results/codeDeliveryResult';
+export {
+    SessionInfo,
+    SessionInfoResult,
+    type SessionInfoJson,
+} from './api/auth/results/sessionInfoResult';
+export { UserResult } from './api/auth/results/userResult';
+export { UserPreviewResult } from './api/auth/results/userPreviewResult';
+export { AccountInfoResult } from './api/auth/results/accountInfoResult';
+export { AdminUserResult } from './api/auth/results/adminUserResult';
+export { UserSearchResults } from './api/auth/results/userSearchResults';

@@ -1,4 +1,4 @@
-import { RoutesParams } from '../../api/params/routesParams';
+import { RoutesParams } from '../../api/webscraper/params/routesParams';
 import type { FetchType } from '../../fetchType';
 import { MiniMap } from './miniMap';
 import { MiniMapType } from './miniMapType';

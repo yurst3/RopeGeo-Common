@@ -1,5 +1,5 @@
 import { DifficultyRatingSystem } from '../difficulty/difficultyRating';
-import type { DifficultyParams } from '../api/params/difficultyParams';
+import type { DifficultyParams } from '../api/webscraper/params/difficultyParams';
 
 const difficultyFilterOptionsParsers = new Map<
     DifficultyRatingSystem,

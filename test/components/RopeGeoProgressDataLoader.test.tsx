@@ -5,7 +5,7 @@ import { act, render, waitFor, cleanup } from '@testing-library/react';
 import type { RouteGeoJsonFeature } from '../../src/models/routes/route';
 import { RouteType } from '../../src/models/routes/routeType';
 import '../../src/models/api/results/registerAllResultParsers';
-import { RoutesParams } from '../../src/models/api/params/routesParams';
+import { RoutesParams } from '../../src/models/api/webscraper/params/routesParams';
 import { RopeGeoProgressDataLoader } from '../../src/components/RopeGeoProgressDataLoader';
 import { Service } from '../../src/components/RopeGeoDataLoader';
 import { mockJsonResponse, requestUrl } from '../helpers/jestFetch';

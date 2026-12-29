@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  formatHttpStatusMessage,
   formatNetworkRequestErrorMessage,
   installNetworkRequestPolicyTimers,
   isAbortError,
@@ -13,42 +12,10 @@ import {
   type CursorPaginationParams,
   CursorPaginationResults,
 } from "../models";
-import { Method, Service, SERVICE_BASE_URL } from "./RopeGeoDataLoader";
-
-const PATH_PARAM_PATTERN = /:([a-zA-Z0-9_]+)/g;
-
-function resolvePath(
-  path: string,
-  pathParams?: Record<string, string>
-): string {
-  let resolved = path;
-  if (pathParams) {
-    for (const [key, value] of Object.entries(pathParams)) {
-      resolved = resolved.replace(`:${key}`, String(value));
-    }
-  }
-  const unresolved = [...resolved.matchAll(PATH_PARAM_PATTERN)].map(
-    (m) => m[1]
-  );
-  if (unresolved.length > 0) {
-    throw new Error(
-      `Unresolved path params in "${path}": ${unresolved.join(", ")}`
-    );
-  }
-  return resolved;
-}
-
-function getResponseBody(raw: unknown): unknown {
-  if (
-    raw != null &&
-    typeof raw === "object" &&
-    "data" in raw &&
-    (raw as { data: unknown }).data != null
-  ) {
-    return (raw as { data: unknown }).data;
-  }
-  return raw;
-}
+import { Method, Service } from "./RopeGeoDataLoader";
+import { RopeGeoHttpError } from "./request/RopeGeoHttpError";
+import { ropeGeoRequest, type RopeGeoAuthHandlers } from "./request/ropeGeoRequest";
+import type { RopeGeoAuthMode } from "./request/service";
 
 export type RopeGeoPagedDataLoaderProps<T = unknown> = {
   service: Service;
@@ -56,12 +23,14 @@ export type RopeGeoPagedDataLoaderProps<T = unknown> = {
   onlinePath: string;
   onlinePathParams?: Record<string, string>;
   queryParams: CursorPaginationParams;
+  auth?: RopeGeoAuthMode;
+  authHandlers?: RopeGeoAuthHandlers;
   timeoutAfterSeconds?: number;
   isOnline?: boolean;
   children: (args: {
     loadingNextPage: boolean;
     data: T[] | null;
-    errors: Error | null;
+    errors: RopeGeoHttpError | Error | null;
     loadNextPage: () => void;
     morePages: boolean;
     timeoutCountdown: number | null;
@@ -75,14 +44,17 @@ export function RopeGeoPagedDataLoader<T = unknown>({
   onlinePath,
   onlinePathParams,
   queryParams,
+  auth = "none",
+  authHandlers,
   timeoutAfterSeconds,
   isOnline,
   children,
 }: RopeGeoPagedDataLoaderProps<T>) {
+  const identityKey = auth === "required" ? (authHandlers?.identityKey ?? "") : "";
   const [loadingNextPage, setLoadingNextPage] = useState(false);
   const [data, setData] = useState<T[] | null>(null);
   const [params, setParams] = useState<CursorPaginationParams>(queryParams);
-  const [errors, setErrors] = useState<Error | null>(null);
+  const [errors, setErrors] = useState<RopeGeoHttpError | Error | null>(null);
   const [timeoutCountdown, setTimeoutCountdown] = useState<number | null>(null);
   const [hasCommittedOnce, setHasCommittedOnce] = useState(false);
   const [reloadTick, setReloadTick] = useState(0);
@@ -102,8 +74,8 @@ export function RopeGeoPagedDataLoader<T = unknown>({
   const queryKey = queryParams.toQueryString();
   const requestKey = useMemo(
     () =>
-      `${service}|${method}|${onlinePath}|${pathParamsKey}|${queryKey}|${timeoutAfterSeconds ?? ""}`,
-    [service, method, onlinePath, pathParamsKey, queryKey, timeoutAfterSeconds]
+      `${service}|${method}|${onlinePath}|${pathParamsKey}|${queryKey}|${timeoutAfterSeconds ?? ""}|${auth}|${identityKey}`,
+    [service, method, onlinePath, pathParamsKey, queryKey, timeoutAfterSeconds, auth, identityKey]
   );
 
   const reconnectSemanticKey = useMemo(
@@ -116,19 +88,6 @@ export function RopeGeoPagedDataLoader<T = unknown>({
   const semanticSnapshotRef = useRef<string | null>(null);
   const prevIsOnlineRef = useRef<boolean | undefined>(undefined);
   const lastRequestKeyRef = useRef<string>("");
-
-  const buildUrl = useCallback(
-    (p: CursorPaginationParams) => {
-      const baseUrl = SERVICE_BASE_URL[service];
-      const resolvedPath = resolvePath(onlinePath, onlinePathParams);
-      const queryString = p.toQueryString();
-      const fullPath = queryString
-        ? `${resolvedPath}?${queryString}`
-        : resolvedPath;
-      return new URL(fullPath, baseUrl).toString();
-    },
-    [service, onlinePath, onlinePathParams]
-  );
 
   const reload = useCallback(() => {
     if (isOnline === false) return;
@@ -182,6 +141,17 @@ export function RopeGeoPagedDataLoader<T = unknown>({
       prevIsOnlineRef.current = false;
       setErrors(new Error(NO_NETWORK_MESSAGE));
       setTimeoutCountdown(null);
+      return;
+    }
+
+    if (auth === "required" && (authHandlers == null || authHandlers.identityKey == null)) {
+      lastRequestKeyRef.current = requestKey;
+      setData(null);
+      setHasCommittedOnce(false);
+      setParams(queryParams);
+      setErrors(new RopeGeoHttpError(401, "unauthorized", "Sign in required"));
+      setTimeoutCountdown(null);
+      prevIsOnlineRef.current = true;
       return;
     }
 
@@ -254,26 +224,21 @@ export function RopeGeoPagedDataLoader<T = unknown>({
             }
           );
 
-    const url = buildUrl(queryParams);
-    const init: RequestInit = {
+    ropeGeoRequest<CursorPaginationResults>({
+      service,
       method,
-      headers: { "Content-Type": "application/json" },
+      onlinePath,
+      pathParams: onlinePathParams,
+      queryParams,
+      auth,
+      authHandlers,
       signal: abortController.signal,
-    };
-
-    fetch(url, init)
-      .then(async (res) => {
+      unwrapData: true,
+      parseBody: (raw) => CursorPaginationResults.fromResponseBody(raw),
+    })
+      .then((response) => {
         if (cancelled) return;
-        const text = await res.text();
-        if (!res.ok) {
-          setErrors(
-            new Error(formatHttpStatusMessage(res.status, text || res.statusText))
-          );
-          setData(null);
-          setHasCommittedOnce(false);
-          return;
-        }
-        if (text.length === 0) {
+        if (response.data == null) {
           setData([]);
           setParams(queryParams.withCursor(null));
           setErrors(null);
@@ -282,37 +247,16 @@ export function RopeGeoPagedDataLoader<T = unknown>({
           semanticSnapshotRef.current = null;
           return;
         }
-        try {
-          const raw = JSON.parse(text) as unknown;
-          const body = getResponseBody(raw);
-          if (cancelled) return;
-          const result = CursorPaginationResults.fromResponseBody(body);
-          const { results, nextCursor } = result as {
-            results: T[];
-            nextCursor: string | null;
-          };
-          setData(results);
-          setParams(queryParams.withCursor(nextCursor));
-          setErrors(null);
-          setHasCommittedOnce(true);
-          dirtyWhileOfflineRef.current = false;
-          semanticSnapshotRef.current = null;
-        } catch (parseError) {
-          if (!cancelled) {
-            console.error("[RopeGeoPagedDataLoader] Invalid JSON response", {
-              url,
-              status: res.status,
-              responseText: text.slice(0, 500),
-              parseError:
-                parseError instanceof Error
-                  ? parseError.message
-                  : String(parseError),
-            });
-            setErrors(new Error("Invalid JSON response"));
-            setData(null);
-            setHasCommittedOnce(false);
-          }
-        }
+        const { results, nextCursor } = response.data as {
+          results: T[];
+          nextCursor: string | null;
+        };
+        setData(results);
+        setParams(queryParams.withCursor(nextCursor));
+        setErrors(null);
+        setHasCommittedOnce(true);
+        dirtyWhileOfflineRef.current = false;
+        semanticSnapshotRef.current = null;
       })
       .catch((err) => {
         if (cancelled) return;
@@ -329,11 +273,20 @@ export function RopeGeoPagedDataLoader<T = unknown>({
           return;
         }
         if (isAbortError(err)) return;
+        if (err instanceof RopeGeoHttpError) {
+          setErrors(err);
+          setData(null);
+          setHasCommittedOnce(false);
+          return;
+        }
         console.error("[RopeGeoPagedDataLoader] Request failed", {
-          url,
           error: err instanceof Error ? err.message : String(err),
         });
-        setErrors(new Error(formatNetworkRequestErrorMessage(err)));
+        setErrors(
+          err instanceof Error && err.name !== "TypeError"
+            ? new Error("Invalid JSON response")
+            : new Error(formatNetworkRequestErrorMessage(err))
+        );
         setData(null);
         setHasCommittedOnce(false);
       })
@@ -355,13 +308,16 @@ export function RopeGeoPagedDataLoader<T = unknown>({
     onlinePath,
     pathParamsKey,
     queryKey,
-    buildUrl,
     timeoutAfterSeconds,
     isOnline,
     requestKey,
     reloadTick,
     queryParams,
     reconnectSemanticKey,
+    auth,
+    authHandlers,
+    identityKey,
+    onlinePathParams,
   ]);
 
   useEffect(() => {
@@ -407,57 +363,36 @@ export function RopeGeoPagedDataLoader<T = unknown>({
             }
           );
 
-    const url = buildUrl(params);
-    const init: RequestInit = {
+    ropeGeoRequest<CursorPaginationResults>({
+      service,
       method,
-      headers: { "Content-Type": "application/json" },
+      onlinePath,
+      pathParams: onlinePathParams,
+      queryParams: params,
+      auth,
+      authHandlers,
       signal: outer.signal,
-    };
-
-    fetch(url, init)
-      .then(async (res) => {
-        const text = await res.text();
-        if (!res.ok) {
-          setErrors(
-            new Error(formatHttpStatusMessage(res.status, text || res.statusText))
-          );
-          setParams((p) => p.withCursor(null));
-          return;
-        }
-        if (text.length === 0) {
+      unwrapData: true,
+      parseBody: (raw) => CursorPaginationResults.fromResponseBody(raw),
+    })
+      .then((response) => {
+        if (response.data == null) {
           setErrors(null);
           setParams((p) => p.withCursor(null));
           return;
         }
-        try {
-          const raw = JSON.parse(text) as unknown;
-          const body = getResponseBody(raw);
-          const result = CursorPaginationResults.fromResponseBody(body);
-          const { results, nextCursor } = result as {
-            results: T[];
-            nextCursor: string | null;
-          };
-          setData((prev) => [...(prev ?? []), ...results]);
-          setParams((p) => p.withCursor(nextCursor));
-          setErrors(null);
-        } catch (parseError) {
-          console.error("[RopeGeoPagedDataLoader] loadNextPage: Invalid JSON response", {
-            url,
-            status: res.status,
-            responseText: text.slice(0, 500),
-            parseError:
-              parseError instanceof Error
-                ? parseError.message
-                : String(parseError),
-          });
-          setErrors(new Error("Invalid JSON response"));
-          setParams((p) => p.withCursor(null));
-        }
+        const { results, nextCursor } = response.data as {
+          results: T[];
+          nextCursor: string | null;
+        };
+        setData((prev) => [...(prev ?? []), ...results]);
+        setParams((p) => p.withCursor(nextCursor));
+        setErrors(null);
       })
       .catch((err) => {
         if (loadNextPageAbortRef.current !== outer) return;
         if (timedOutRef.current) {
-          console.error("[RopeGeoPagedDataLoader] loadNextPage: timed out", { url });
+          console.error("[RopeGeoPagedDataLoader] loadNextPage: timed out");
           setErrors(
             new Error(
               formatNetworkRequestErrorMessage(
@@ -469,11 +404,19 @@ export function RopeGeoPagedDataLoader<T = unknown>({
           return;
         }
         if (isAbortError(err)) return;
+        if (err instanceof RopeGeoHttpError) {
+          setErrors(err);
+          setParams((p) => p.withCursor(null));
+          return;
+        }
         console.error("[RopeGeoPagedDataLoader] loadNextPage: Request failed", {
-          url,
           error: err instanceof Error ? err.message : String(err),
         });
-        setErrors(new Error(formatNetworkRequestErrorMessage(err)));
+        setErrors(
+          err instanceof Error && err.name !== "TypeError"
+            ? new Error("Invalid JSON response")
+            : new Error(formatNetworkRequestErrorMessage(err))
+        );
         setParams((p) => p.withCursor(null));
       })
       .finally(() => {
@@ -485,7 +428,7 @@ export function RopeGeoPagedDataLoader<T = unknown>({
         loadingNextPageRef.current = false;
         setLoadingNextPage(false);
       });
-  }, [params, method, buildUrl, timeoutAfterSeconds, isOnline]);
+  }, [params, method, timeoutAfterSeconds, isOnline, service, onlinePath, onlinePathParams, auth, authHandlers]);
 
   return (
     <>

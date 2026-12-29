@@ -1,6 +1,6 @@
 import { PageDataSource } from '../pageDataSource';
 import { RouteType } from '../routes/routeType';
-import { RoutesParams } from '../api/params/routesParams';
+import { RoutesParams } from '../api/webscraper/params/routesParams';
 import './registerDifficultyFilterOptionsParsers';
 import { DifficultyFilterOptions } from './difficultyFilterOptions';
 

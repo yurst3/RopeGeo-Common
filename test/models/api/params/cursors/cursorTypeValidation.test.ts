@@ -1,8 +1,9 @@
 import { describe, it, expect } from '@jest/globals';
 import { CursorType } from '../../../../../src/models/api/params/cursors/cursor';
-import { SearchCursor } from '../../../../../src/models/api/params/cursors/searchCursor';
-import { RegionPreviewsCursor } from '../../../../../src/models/api/params/cursors/regionPreviewsCursor';
-import { RegionImagesCursor } from '../../../../../src/models/api/params/cursors/regionImagesCursor';
+import { SearchCursor } from '../../../../../src/models/api/webscraper/params/cursors/searchCursor';
+import { RegionPreviewsCursor } from '../../../../../src/models/api/webscraper/params/cursors/regionPreviewsCursor';
+import { RegionImagesCursor } from '../../../../../src/models/api/webscraper/params/cursors/regionImagesCursor';
+import { UserSearchCursor } from '../../../../../src/models/api/auth/params/cursors/userSearchCursor';
 
 function encode(obj: Record<string, unknown>): string {
     return Buffer.from(JSON.stringify(obj), 'utf8').toString('base64url');
@@ -151,6 +152,45 @@ describe('cursor type validation', () => {
             const encoded = c.encodeBase64();
             const decoded = RegionImagesCursor.decodeBase64(encoded);
             expect(decoded.cursorType).toBe(CursorType.RegionImages);
+        });
+    });
+
+    describe('UserSearchCursor', () => {
+        const userId = '550e8400-e29b-41d4-a716-446655440000';
+
+        it('decodes when cursorType is "user_search"', () => {
+            const encoded = encode({
+                cursorType: CursorType.UserSearch,
+                userId,
+            });
+            const c = UserSearchCursor.decodeBase64(encoded);
+            expect(c).toBeInstanceOf(UserSearchCursor);
+            expect(c.cursorType).toBe(CursorType.UserSearch);
+            expect(c.userId).toBe(userId);
+        });
+
+        it('throws when cursorType is missing', () => {
+            const encoded = encode({ userId });
+            expect(() => UserSearchCursor.decodeBase64(encoded)).toThrow(
+                'User search cursor must have a cursorType property',
+            );
+        });
+
+        it('throws when cursorType is wrong (search)', () => {
+            const encoded = encode({
+                cursorType: CursorType.Search,
+                userId,
+            });
+            expect(() => UserSearchCursor.decodeBase64(encoded)).toThrow(
+                'User search cursor cursorType must be "user_search", got: "search"',
+            );
+        });
+
+        it('encodeBase64 includes cursorType in payload', () => {
+            const c = new UserSearchCursor(userId);
+            const encoded = c.encodeBase64();
+            const decoded = UserSearchCursor.decodeBase64(encoded);
+            expect(decoded.cursorType).toBe(CursorType.UserSearch);
         });
     });
 });

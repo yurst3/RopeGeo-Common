@@ -10,7 +10,7 @@ import {
     AcaWaterSubRating,
 } from '../difficulty/acaSubRatings';
 import { DifficultyFilterOptions, registerDifficultyFilterOptionsParser } from './difficultyFilterOptions';
-import { AcaDifficultyParams } from '../api/params/acaDifficultyParams';
+import { AcaDifficultyParams } from '../api/webscraper/params/acaDifficultyParams';
 
 function assertOrdered<T extends string>(
     min: T,

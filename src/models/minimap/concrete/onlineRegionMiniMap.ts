@@ -1,4 +1,4 @@
-import { RoutesParams } from '../../api/params/routesParams';
+import { RoutesParams } from '../../api/webscraper/params/routesParams';
 import { OfflineRegionMiniMap } from './offlineRegionMiniMap';
 import { Bounds } from '../bounds';
 import { MiniMap } from '../abstract/miniMap';

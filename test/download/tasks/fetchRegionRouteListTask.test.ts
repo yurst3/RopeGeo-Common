@@ -5,7 +5,7 @@ jest.mock('../../../src/download/helpers/downloadHttpRequest', () => ({
 }));
 
 import '../helpers/preloadDownloadTasks';
-import { RoutesParams } from '../../../src/models/api/params/routesParams';
+import { RoutesParams } from '../../../src/models/api/webscraper/params/routesParams';
 import { PaginationResultType } from '../../../src/models/api/results/paginationResults';
 import { RouteType } from '../../../src/models/routes/routeType';
 import { DownloadDependencyKeys } from '../../../src/download/dependencies/downloadDependencyKeys';

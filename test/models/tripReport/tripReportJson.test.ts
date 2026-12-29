@@ -11,7 +11,7 @@ import {
     type TripReportLimits,
 } from '../../../src/models';
 
-const AUTHOR = { name: 'Ethan', badgeRank: 'gold' as const, badgeIcon: 'tripReport' as const };
+const AUTHOR = { name: 'Ethan', badgeBorder: 'gold' as const, badgeIcon: 'tripReport' as const };
 
 const LIMITS: TripReportLimits = {
     maxMapBlocks: 3,
@@ -47,7 +47,7 @@ describe('TripReport JSON', () => {
         expect(restored.blocks[0]).toBeInstanceOf(TripReportTextBlock);
         expect(restored.blocks[1]).toBeInstanceOf(TripReportMapBlock);
         expect(restored.blocks[2]).toBeInstanceOf(TripReportMediaBlock);
-        expect(restored.userAvatar[0].badgeRank).toBe('gold');
+        expect(restored.userAvatar[0].badgeBorder).toBe('gold');
     });
 
     it('stores dates as local calendar days', () => {

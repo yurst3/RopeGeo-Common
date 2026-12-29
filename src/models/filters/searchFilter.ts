@@ -3,7 +3,7 @@ import {
     SearchParams,
     type SearchOrder,
     type SearchParamsPosition,
-} from '../api/params/searchParams';
+} from '../api/webscraper/params/searchParams';
 import './registerDifficultyFilterOptionsParsers';
 import { DifficultyFilterOptions } from './difficultyFilterOptions';
 

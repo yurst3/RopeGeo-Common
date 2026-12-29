@@ -3,8 +3,8 @@
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import { act, render, waitFor, cleanup } from '@testing-library/react';
 import { ResultType } from '../../src/models/api/results/result';
-import '../../src/models/api/results/ropewikiPageViewResult';
-import { RopewikiPageView } from '../../src/models/api/endpoints/ropewikiPageView';
+import '../../src/models/api/webscraper/results/ropewikiPageViewResult';
+import { RopewikiPageView } from '../../src/models/api/webscraper/endpoints/ropewikiPageView';
 import {
     Method,
     RopeGeoDataLoader,

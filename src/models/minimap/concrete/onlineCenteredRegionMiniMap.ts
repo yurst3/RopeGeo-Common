@@ -1,4 +1,4 @@
-import { RoutesParams } from '../../api/params/routesParams';
+import { RoutesParams } from '../../api/webscraper/params/routesParams';
 import type { OnlineMiniMap } from '../abstract/onlineMiniMap';
 import {
     CenteredRegionMiniMap,

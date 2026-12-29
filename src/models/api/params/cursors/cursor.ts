@@ -2,6 +2,7 @@ export enum CursorType {
     Search = 'search',
     RegionPreviews = 'region_previews',
     RegionImages = 'region_images',
+    UserSearch = 'user_search',
 }
 
 /**

@@ -3,9 +3,9 @@
 import { TextDecoder, TextEncoder } from 'util';
 import { describe, it, expect, jest, beforeEach, afterEach, beforeAll } from '@jest/globals';
 import { render, waitFor, cleanup, act } from '@testing-library/react';
-import { RegionPreviewsCursor } from '../../src/models/api/params/cursors/regionPreviewsCursor';
-import { RopewikiRegionPreviewsParams } from '../../src/models/api/params/ropewikiRegionPreviewsParams';
-import '../../src/models/api/results/ropewikiRegionPreviewsResult';
+import { RegionPreviewsCursor } from '../../src/models/api/webscraper/params/cursors/regionPreviewsCursor';
+import { RopewikiRegionPreviewsParams } from '../../src/models/api/webscraper/params/ropewikiRegionPreviewsParams';
+import '../../src/models/api/webscraper/results/ropewikiRegionPreviewsResult';
 import { CursorPaginationResultType } from '../../src/models/api/results/cursorPaginationResults';
 import { RopeGeoPagedDataLoader } from '../../src/components/RopeGeoPagedDataLoader';
 import { Method, Service } from '../../src/components/RopeGeoDataLoader';

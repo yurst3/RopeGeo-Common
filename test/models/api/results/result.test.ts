@@ -1,13 +1,13 @@
 import { describe, it, expect } from '@jest/globals';
 import '../../../../src/models/minimap/registerMiniMapParsers';
 import { Result, ResultType } from '../../../../src/models/api/results/result';
-import { RopewikiPageViewResult } from '../../../../src/models/api/results/ropewikiPageViewResult';
-import { RopewikiRegionViewResult } from '../../../../src/models/api/results/ropewikiRegionViewResult';
-import { RoutePreviewResult } from '../../../../src/models/api/results/routePreviewResult';
-import { RopewikiPageLinkPreviewResult } from '../../../../src/models/api/results/ropewikiPageLinkPreviewResult';
+import { RopewikiPageViewResult } from '../../../../src/models/api/webscraper/results/ropewikiPageViewResult';
+import { RopewikiRegionViewResult } from '../../../../src/models/api/webscraper/results/ropewikiRegionViewResult';
+import { RoutePreviewResult } from '../../../../src/models/api/webscraper/results/routePreviewResult';
+import { RopewikiPageLinkPreviewResult } from '../../../../src/models/api/webscraper/results/ropewikiPageLinkPreviewResult';
 import { LinkPreview } from '../../../../src/models/linkPreview/linkPreview';
-import { RopewikiPageView } from '../../../../src/models/api/endpoints/ropewikiPageView';
-import { RopewikiRegionView } from '../../../../src/models/api/endpoints/ropewikiRegionView';
+import { RopewikiPageView } from '../../../../src/models/api/webscraper/endpoints/ropewikiPageView';
+import { RopewikiRegionView } from '../../../../src/models/api/webscraper/endpoints/ropewikiRegionView';
 import { PagePreview } from '../../../../src/models/previews/pagePreview';
 import { MiniMapType } from '../../../../src/models/minimap/abstract/miniMapType';
 

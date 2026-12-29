@@ -3,12 +3,12 @@ import {
     CursorPaginationResults,
     CursorPaginationResultType,
 } from '../../../../src/models/api/results/cursorPaginationResults';
-import { SearchResults } from '../../../../src/models/api/results/searchResults';
-import { RopewikiRegionPreviewsResult } from '../../../../src/models/api/results/ropewikiRegionPreviewsResult';
-import { RopewikiRegionImagesResult } from '../../../../src/models/api/results/ropewikiRegionImagesResult';
+import { SearchResults } from '../../../../src/models/api/webscraper/results/searchResults';
+import { RopewikiRegionPreviewsResult } from '../../../../src/models/api/webscraper/results/ropewikiRegionPreviewsResult';
+import { RopewikiRegionImagesResult } from '../../../../src/models/api/webscraper/results/ropewikiRegionImagesResult';
 import { Preview } from '../../../../src/models/previews/preview';
-import { RopewikiRegionImageView } from '../../../../src/models/api/endpoints/ropewikiRegionImageView';
-import { SearchCursor } from '../../../../src/models/api/params/cursors/searchCursor';
+import { RopewikiRegionImageView } from '../../../../src/models/api/webscraper/endpoints/ropewikiRegionImageView';
+import { SearchCursor } from '../../../../src/models/api/webscraper/params/cursors/searchCursor';
 import '../../../../src/models/previews/registerPreviewParsers';
 
 const validPageItem = {

@@ -13,3 +13,18 @@ export {
   RopeGeoProgressDataLoader,
   type RopeGeoProgressDataLoaderProps,
 } from "./RopeGeoProgressDataLoader";
+export {
+  RopeGeoSubmissionLoader,
+  type RopeGeoSubmissionLoaderProps,
+} from "./RopeGeoSubmissionLoader";
+export {
+  RopeGeoHttpError,
+  isRopeGeoHttpError,
+} from "./request/RopeGeoHttpError";
+export {
+  ropeGeoRequest,
+  type RopeGeoAuthHandlers,
+  type RopeGeoRequestOptions,
+  type RopeGeoRequestSuccess,
+} from "./request/ropeGeoRequest";
+export type { RopeGeoAuthMode } from "./request/service";

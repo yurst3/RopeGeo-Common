@@ -1,7 +1,7 @@
 import { downloadHttpRequest } from '../helpers/downloadHttpRequest';
 import '../../models/api/results/registerAllResultParsers';
 import { PaginationResults } from '../../models/api/results/paginationResults';
-import { RoutesGeojson } from '../../models/api/results/routeGeojson';
+import { RoutesGeojson } from '../../models/api/webscraper/results/routeGeojson';
 import { OfflineRegionMiniMap } from '../../models/minimap/concrete/offlineRegionMiniMap';
 import { OnlineCenteredRegionMiniMap } from '../../models/minimap/concrete/onlineCenteredRegionMiniMap';
 import { RouteGeoJsonFeature } from '../../models/routes/routeGeoJsonFeature';

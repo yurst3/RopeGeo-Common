@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  formatHttpStatusMessage,
   formatNetworkRequestErrorMessage,
   installNetworkRequestPolicyTimers,
   isAbortError,
@@ -9,57 +8,16 @@ import {
   NO_NETWORK_MESSAGE,
   resolveRequestTimeoutMs,
 } from "../helpers/network";
-import { Result } from "../models";
+import { RopeGeoHttpError } from "./request/RopeGeoHttpError";
+import { ropeGeoRequest, type RopeGeoAuthHandlers } from "./request/ropeGeoRequest";
+import {
+  Method,
+  Service,
+  type RopeGeoAuthMode,
+} from "./request/service";
 
-export const Service = {
-  WEBSCRAPER: "WEBSCRAPER",
-} as const;
-export type Service = (typeof Service)[keyof typeof Service];
-
-export const Method = {
-  GET: "GET",
-  POST: "POST",
-  PUT: "PUT",
-  DELETE: "DELETE",
-} as const;
-export type Method = (typeof Method)[keyof typeof Method];
-
-export const SERVICE_BASE_URL: Record<Service, string> = {
-  [Service.WEBSCRAPER]: "https://api.webscraper.ropegeo.com",
-};
-
-const PATH_PARAM_PATTERN = /:([a-zA-Z0-9_]+)/g;
-
-function buildUrl(
-  baseUrl: string,
-  path: string,
-  pathParams?: Record<string, string>,
-  queryParams?: Record<string, string | number | boolean | undefined>
-): string {
-  let resolvedPath = path;
-  if (pathParams) {
-    for (const [key, value] of Object.entries(pathParams)) {
-      resolvedPath = resolvedPath.replace(`:${key}`, String(value));
-    }
-  }
-  const unresolved = [...resolvedPath.matchAll(PATH_PARAM_PATTERN)].map(
-    (m) => m[1]
-  );
-  if (unresolved.length > 0) {
-    throw new Error(
-      `Unresolved path params in "${path}": ${unresolved.join(", ")}`
-    );
-  }
-  const url = new URL(resolvedPath, baseUrl);
-  if (queryParams) {
-    for (const [key, value] of Object.entries(queryParams)) {
-      if (value !== undefined && value !== "") {
-        url.searchParams.set(key, String(value));
-      }
-    }
-  }
-  return url.toString();
-}
+export { Method, Service, SERVICE_BASE_URL } from "./request/service";
+export type { RopeGeoAuthMode };
 
 function hasEffectiveQueryParams(
   queryParams?: Record<string, string | number | boolean | undefined>
@@ -103,6 +61,8 @@ export type RopeGeoDataLoaderProps<T = unknown> = {
   onlinePathParams?: Record<string, string>;
   queryParams?: Record<string, string | number | boolean | undefined>;
   body?: object;
+  auth?: RopeGeoAuthMode;
+  authHandlers?: RopeGeoAuthHandlers;
   /**
    * Request deadline in seconds (abort + timeout error). When omitted, {@link timeoutCountdown}
    * stays `null` and no deadline is enforced.
@@ -123,7 +83,7 @@ export type RopeGeoDataLoaderProps<T = unknown> = {
   offlineData?: T | null;
   children: (args: {
     data: T | null;
-    errors: Error | null;
+    errors: RopeGeoHttpError | Error | null;
     /**
      * Whole seconds remaining until abort while an **online** fetch is in flight, only when
      * `timeoutAfterSeconds` is set. Otherwise always `null`.
@@ -141,13 +101,16 @@ export function RopeGeoDataLoader<T = unknown>({
   onlinePathParams,
   queryParams,
   body,
+  auth = "none",
+  authHandlers,
   timeoutAfterSeconds,
   isOnline,
   offlineData,
   children,
 }: RopeGeoDataLoaderProps<T>) {
+  const identityKey = auth === "required" ? (authHandlers?.identityKey ?? "") : "";
   const [data, setData] = useState<T | null>(null);
-  const [errors, setErrors] = useState<Error | null>(null);
+  const [errors, setErrors] = useState<RopeGeoHttpError | Error | null>(null);
   const [timeoutCountdown, setTimeoutCountdown] = useState<number | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
   const pendingReloadRef = useRef(false);
@@ -171,7 +134,7 @@ export function RopeGeoDataLoader<T = unknown>({
 
   const requestKey = useMemo(
     () =>
-      `${service}|${method}|${onlinePath}|${pathParamsKey}|${queryParamsKey}|${String(bodyKey)}|${timeoutAfterSeconds ?? ""}${offlineDataKeyPart(offlineData)}`,
+      `${service}|${method}|${onlinePath}|${pathParamsKey}|${queryParamsKey}|${String(bodyKey)}|${timeoutAfterSeconds ?? ""}|${auth}|${identityKey}${offlineDataKeyPart(offlineData)}`,
     [
       service,
       method,
@@ -180,6 +143,8 @@ export function RopeGeoDataLoader<T = unknown>({
       queryParamsKey,
       bodyKey,
       timeoutAfterSeconds,
+      auth,
+      identityKey,
       offlineData,
     ]
   );
@@ -280,6 +245,16 @@ export function RopeGeoDataLoader<T = unknown>({
       return;
     }
 
+    if (auth === "required" && (authHandlers == null || authHandlers.identityKey == null)) {
+      lastRequestKeyRef.current = requestKey;
+      setData(null);
+      hasCommittedRef.current = false;
+      setErrors(new RopeGeoHttpError(401, "unauthorized", "Sign in required"));
+      setTimeoutCountdown(null);
+      prevIsOnlineRef.current = true;
+      return;
+    }
+
     if (keyChanged) {
       lastRequestKeyRef.current = requestKey;
       hasCommittedRef.current = false;
@@ -339,70 +314,24 @@ export function RopeGeoDataLoader<T = unknown>({
             },
           });
 
-    const baseUrl = SERVICE_BASE_URL[service];
-    const url = buildUrl(baseUrl, onlinePath, onlinePathParams, queryParams);
-
-    const init: RequestInit = {
+    ropeGeoRequest<T>({
+      service,
       method,
-      headers: {
-        "Content-Type": "application/json",
-      },
+      onlinePath,
+      pathParams: onlinePathParams,
+      queryParams,
+      body,
+      auth,
+      authHandlers,
       signal: abortController.signal,
-    };
-    if (body != null && (method === Method.POST || method === Method.PUT)) {
-      init.body = JSON.stringify(body);
-    }
-
-    fetch(url, init)
-      .then(async (res) => {
+    })
+      .then((response) => {
         if (cancelled) return;
-        const text = await res.text();
-        if (!res.ok) {
-          setErrors(
-            new Error(formatHttpStatusMessage(res.status, text || res.statusText))
-          );
-          setData(null);
-          hasCommittedRef.current = false;
-          return;
-        }
-        if (text.length === 0) {
-          setData(null);
-          setErrors(null);
-          hasCommittedRef.current = true;
-          dirtyWhileOfflineRef.current = false;
-          semanticSnapshotRef.current = null;
-          return;
-        }
-        try {
-          const raw = JSON.parse(text) as unknown;
-          const parsed = Result.fromResponseBody(raw);
-          if (!cancelled) {
-            setData(parsed.result as T);
-            setErrors(null);
-            hasCommittedRef.current = true;
-            dirtyWhileOfflineRef.current = false;
-            semanticSnapshotRef.current = null;
-          }
-        } catch (parseError) {
-          if (!cancelled) {
-            console.error("[RopeGeoDataLoader] Invalid JSON response", {
-              url,
-              status: res.status,
-              responseText: text.slice(0, 500),
-              parseError:
-                parseError instanceof Error
-                  ? parseError.message
-                  : String(parseError),
-            });
-            setErrors(
-              parseError instanceof Error
-                ? parseError
-                : new Error("Invalid JSON response")
-            );
-            setData(null);
-            hasCommittedRef.current = false;
-          }
-        }
+        setData(response.data);
+        setErrors(null);
+        hasCommittedRef.current = true;
+        dirtyWhileOfflineRef.current = false;
+        semanticSnapshotRef.current = null;
       })
       .catch((err) => {
         if (cancelled) return;
@@ -419,11 +348,20 @@ export function RopeGeoDataLoader<T = unknown>({
           return;
         }
         if (isAbortError(err)) return;
+        if (err instanceof RopeGeoHttpError) {
+          setErrors(err);
+          setData(null);
+          hasCommittedRef.current = false;
+          return;
+        }
         console.error("[RopeGeoDataLoader] Request failed", {
-          url,
           error: err instanceof Error ? err.message : String(err),
         });
-        setErrors(new Error(formatNetworkRequestErrorMessage(err)));
+        setErrors(
+          err instanceof Error && err.name !== "TypeError"
+            ? err
+            : new Error(formatNetworkRequestErrorMessage(err))
+        );
         setData(null);
         hasCommittedRef.current = false;
       })
@@ -453,6 +391,11 @@ export function RopeGeoDataLoader<T = unknown>({
     offlineData,
     reconnectSemanticKey,
     queryParams,
+    auth,
+    authHandlers,
+    identityKey,
+    onlinePathParams,
+    body,
   ]);
 
   return (

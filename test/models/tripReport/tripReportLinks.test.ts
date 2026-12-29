@@ -15,7 +15,7 @@ import {
     type TripReportLimits,
 } from '../../../src/models';
 
-const AUTHOR = { name: 'Ethan', badgeRank: 'gold' as const, badgeIcon: 'tripReport' as const };
+const AUTHOR = { name: 'Ethan', badgeBorder: 'gold' as const, badgeIcon: 'tripReport' as const };
 const LIMITS: TripReportLimits = {
     maxMapBlocks: 3,
     maxImages: 4,

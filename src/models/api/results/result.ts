@@ -8,6 +8,13 @@ export enum ResultType {
     RoutePreview = 'routePreview',
     RopewikiPageLinkPreview = 'ropewikiPageLinkPreview',
     PagePreviews = 'pagePreviews',
+    AuthSession = 'authSession',
+    CodeDelivery = 'codeDelivery',
+    SessionInfo = 'sessionInfo',
+    User = 'user',
+    UserPreview = 'userPreview',
+    AccountInfo = 'accountInfo',
+    AdminUser = 'adminUser',
 }
 
 const resultParsers = new Map<ResultType, (resultValue: unknown) => Result>();

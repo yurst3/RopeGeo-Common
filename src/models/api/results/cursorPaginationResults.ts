@@ -6,6 +6,7 @@ export enum CursorPaginationResultType {
     Search = 'search',
     RopewikiRegionImages = 'ropewikiRegionImages',
     RopewikiRegionPreviews = 'ropewikiRegionPreviews',
+    UserSearch = 'userSearch',
 }
 
 /**
