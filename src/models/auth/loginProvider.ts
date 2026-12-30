@@ -1,7 +1,6 @@
 export const LoginProvider = {
     Apple: 'apple',
     Google: 'google',
-    Facebook: 'facebook',
     Email: 'email',
 } as const;
 export type LoginProvider = (typeof LoginProvider)[keyof typeof LoginProvider];
@@ -9,14 +8,12 @@ export type LoginProvider = (typeof LoginProvider)[keyof typeof LoginProvider];
 export const LOGIN_PROVIDERS: readonly LoginProvider[] = [
     LoginProvider.Apple,
     LoginProvider.Google,
-    LoginProvider.Facebook,
     LoginProvider.Email,
 ];
 
 export const SOCIAL_LOGIN_PROVIDERS: readonly LoginProvider[] = [
     LoginProvider.Apple,
     LoginProvider.Google,
-    LoginProvider.Facebook,
 ];
 
 export function isLoginProvider(value: unknown): value is LoginProvider {

@@ -54,5 +54,8 @@ describe('AccountInfo', () => {
         expect(
             () => new AccountInfo('user@example.com', true, ['twitter' as 'email']),
         ).toThrow('Login provider');
+        expect(
+            () => new AccountInfo('user@example.com', true, ['facebook' as 'email']),
+        ).toThrow('Login provider');
     });
 });

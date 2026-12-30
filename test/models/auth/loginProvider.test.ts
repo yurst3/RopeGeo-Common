@@ -11,10 +11,9 @@ describe('loginProvider', () => {
         expect(isLoginProvider('email')).toBe(true);
         expect(isLoginProvider('apple')).toBe(true);
         expect(parseLoginProvider('google')).toBe('google');
-        expect(parseLoginProvider('facebook')).toBe('facebook');
     });
 
-    it('accepts only Apple, Google, and Facebook as social providers', () => {
+    it('accepts only Apple and Google as social providers', () => {
         expect(isSocialLoginProvider('apple')).toBe(true);
         expect(isSocialLoginProvider('email')).toBe(false);
         expect(parseSocialLoginProvider('google')).toBe('google');
@@ -23,7 +22,10 @@ describe('loginProvider', () => {
 
     it('rejects unknown providers', () => {
         expect(isLoginProvider('twitter')).toBe(false);
+        expect(isLoginProvider('facebook')).toBe(false);
         expect(() => parseLoginProvider('twitter')).toThrow('Login provider');
+        expect(() => parseLoginProvider('facebook')).toThrow('Login provider');
         expect(() => parseSocialLoginProvider('twitter')).toThrow('Social login provider');
+        expect(() => parseSocialLoginProvider('facebook')).toThrow('Social login provider');
     });
 });

@@ -9,8 +9,8 @@ const VALID = {
 };
 
 describe('SocialTokenParams', () => {
-    it('accepts Apple, Google, and Facebook and round-trips the request body', () => {
-        for (const provider of ['apple', 'google', 'facebook'] as const) {
+    it('accepts Apple and Google and round-trips the request body', () => {
+        for (const provider of ['apple', 'google'] as const) {
             const params = new SocialTokenParams(
                 provider,
                 VALID.code,
@@ -31,6 +31,9 @@ describe('SocialTokenParams', () => {
     it('rejects email as a social provider and empty PKCE fields', () => {
         expect(
             () => SocialTokenParams.fromRequestBody({ ...VALID, provider: 'email' }),
+        ).toThrow('Social login provider');
+        expect(
+            () => SocialTokenParams.fromRequestBody({ ...VALID, provider: 'facebook' }),
         ).toThrow('Social login provider');
         expect(() => new SocialTokenParams('apple', '  ', 'verifier', VALID.redirectUri)).toThrow(
             'code must be a non-empty string',
